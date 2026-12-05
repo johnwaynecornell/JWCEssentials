@@ -24,7 +24,7 @@ public class BoundVar<T>
     [DebuggerDisplay(
         "Readable binding: {Getter != null}, " +
         "Writable binding: {Setter != null}")]
-    public T Value
+    public virtual T Value
     {
         get => Getter is null
             ? storedValue
