@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace JWCEssentials.net.Binding;
 
 public class BoundVar<T>
@@ -18,6 +20,10 @@ public class BoundVar<T>
         Setter = setter;
     }
 
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
+    [DebuggerDisplay(
+        "Readable binding: {Getter != null}, " +
+        "Writable binding: {Setter != null}")]
     public T Value
     {
         get => Getter is null
