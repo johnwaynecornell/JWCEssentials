@@ -186,15 +186,11 @@ function(register_native_test)
         message(FATAL_ERROR "Native test target is not executable: ${TEST_TARGET}")
     endif()
 
-    set(command "${TEST_TARGET}")
-    if(DEFINED TEST_ARGS)
-        list(APPEND command ${TEST_ARGS})
-    endif()
     if(DEFINED TEST_WORKING_DIRECTORY)
-        add_test(NAME "${TEST_NAME}" COMMAND ${command}
+        add_test(NAME "${TEST_NAME}" COMMAND "${TEST_TARGET}" ${TEST_ARGS}
             WORKING_DIRECTORY "${TEST_WORKING_DIRECTORY}")
     else()
-        add_test(NAME "${TEST_NAME}" COMMAND ${command})
+        add_test(NAME "${TEST_NAME}" COMMAND "${TEST_TARGET}" ${TEST_ARGS})
     endif()
     foreach(variable IN LISTS TEST_REQUIRES_ENVIRONMENT)
         list(APPEND TEST_LABELS "requires-env:${variable}")

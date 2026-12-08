@@ -13,12 +13,12 @@ import time
 import xml.etree.ElementTree as ET
 
 
-def process(argv, cwd):
+def process(argv, cwd, env=None):
     start = time.monotonic()
     options = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
                if os.name == "nt" else {"start_new_session": True})
     try:
-        child = subprocess.Popen(argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        child = subprocess.Popen(argv, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                  text=True, encoding="utf-8", errors="replace", **options)
     except OSError as error:
         return dict(exitCode=None, durationSeconds=0, stdout="", stderr=str(error))
@@ -217,7 +217,24 @@ def managed_result(repo, test):
     run = test["runner"] == "dotnet-run"
     project = str(repo / test["project"])
     argv = ["dotnet", "run", "--project", project] if run else ["dotnet", "test", project]
-    argv += ["--configuration", test["configuration"]]
+    configuration = test["configuration"]
+    argv += ["--configuration", configuration]
+    env = dict(os.environ, NewAge_Config=configuration)
+    active = os.environ.get("NewAge_Config")
+    lane = os.environ.get("NewAge_Lane")
+    workspace = os.environ.get("NewAge")
+    if workspace and active and lane and active != configuration:
+        # The repository front door already puts the active lane first.
+        # Replace those entries for a project with a configuration override.
+        paths = ("PATH",) if os.name == "nt" else ("PATH", "LD_LIBRARY_PATH")
+        for variable in paths:
+            parts = env.get(variable, "").split(os.pathsep)
+            for index, part in enumerate(parts):
+                for pool in ("bin", "lib"):
+                    previous = Path(workspace, pool, active, lane)
+                    if Path(part) == previous:
+                        parts[index] = str(Path(workspace, pool, configuration, lane))
+            env[variable] = os.pathsep.join(parts)
     if test["framework"]:
         argv += ["--framework", test["framework"]]
     if run and test["args"]:
@@ -225,7 +242,7 @@ def managed_result(repo, test):
     with tempfile.TemporaryDirectory() as tmp:
         if not run:
             argv += ["--logger", "trx", "--results-directory", tmp]
-        execution = process(argv + test["args"], repo)
+        execution = process(argv + test["args"], repo, env)
         status = {0: "passed", None: "unavailable"}.get(execution["exitCode"], "failed")
         if status == "passed" and not run:
             counters = [counter for report in Path(tmp).glob("*.trx")
@@ -234,6 +251,8 @@ def managed_result(repo, test):
                 status = "not-run"
             elif not any(int(c.get("executed", "0")) for c in counters):
                 status = "skipped"
+        if status == "not-run":
+            execution["stderr"] += "\nNo test results were reported by VSTest.\n"
     return (dict(id=test["id"], status=status, durationSeconds=execution["durationSeconds"]),
             dict(ids=[test["id"]], **execution))
 
@@ -318,7 +337,8 @@ def main():
     if cancelled:
         return 130
     return int(bool(errors or any(x["exitCode"] != 0 for x in executions)
-                    or any(r["status"] == "unavailable" for r in results)))
+                    or any(r["status"] == "unavailable" for r in results)
+                    or any(r["status"] == "not-run" and "durationSeconds" in r for r in results)))
 
 
 if __name__ == "__main__":
