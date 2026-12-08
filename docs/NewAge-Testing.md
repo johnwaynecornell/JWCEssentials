@@ -57,9 +57,13 @@ A future Crystal Test Explorer can invoke the same repository front doors and co
 ## Coordinated workspace recovery
 
 ```bash
+newage_refresh.sh --dry-run
+newage_refresh.sh
 newage_panic.sh --dry-run
 newage_panic.sh Release --fresh
 newage_panic.sh Both
 ```
 
-The script checks the dependency inventory and all worktrees before synchronization. Non-main branches require confirmation at a terminal before fetching. Dry-run mode examines local checkout state. Synchronization fetches tracked upstreams, checks ancestry, and fast-forwards to the verified commits. Local commits ahead of upstream are preserved. Diverged histories and dirty or detached checkouts stop the workflow. After syncing, the script recalculates dependency order and reports newly introduced repositories for manual synchronization. It configures from the updated JWCEssentials source and builds with the refreshed installed scripts. Each completed sync is reported so partial updates are visible.
+The script checks the dependency inventory and all worktrees before synchronization. Non-main branches require confirmation at a terminal before fetching. Dry-run mode examines local checkout state. Synchronization fetches tracked upstreams, checks ancestry, and fast-forwards to the verified commits. Local commits ahead of upstream are preserved. Diverged histories, detached checkouts, and Git operations in progress stop the workflow. Git checks for conflicts with local work before advancing checkouts. The fast-forward itself also protects ignored files and stops on an overwrite. After syncing, the script recalculates dependency order and reports newly introduced repositories for manual synchronization. It configures from the updated JWCEssentials source and builds with the refreshed installed scripts. Each completed sync is reported so partial updates are visible.
+
+Use `newage_refresh.sh` to synchronize the existing dependency inventory without configuring or building. After a workspace configuration installs it, the command is available on the workspace PATH. The source script can also run directly from JWCEssentials.

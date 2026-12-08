@@ -2,18 +2,28 @@
 set -euo pipefail
 
 usage() {
-    printf '%s\n' 'Usage: newage_panic.sh [--dry-run] [Debug|Release|Both] [--fresh] [--clean]'
+    if ((sync_only)); then
+        printf '%s\n' 'Usage: newage_refresh.sh [--dry-run]'
+    else
+        printf '%s\n' 'Usage: newage_panic.sh [--dry-run] [Debug|Release|Both] [--fresh] [--clean]'
+    fi
 }
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 dry_run=0
+sync_only=0
+if [[ "${1:-}" == --sync-only ]]; then
+    sync_only=1
+    shift
+fi
 build_args=()
 for arg in "$@"; do
     case "$arg" in
         -h|--help) usage; exit 0 ;;
         --dry-run) dry_run=1 ;;
         Debug|debug|Release|release|Both|both|All|all|--fresh|--clean|--target-clean)
+            ((sync_only == 0)) || fail "Refresh only synchronizes repositories: $arg"
             build_args+=("$arg") ;;
         *) fail "Unknown argument: $arg" ;;
     esac
@@ -33,10 +43,15 @@ repo_path() {
 }
 
 inspect() {
-    local state
+    local operation path unmerged
+    for operation in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-apply rebase-merge sequencer; do
+        path=$(git -C "$1" rev-parse --path-format=absolute --git-path "$operation") ||
+            fail "Cannot inspect Git state: $1"
+        [[ ! -e "$path" ]] || fail "Git operation in progress ($operation): $1"
+    done
+    unmerged=$(git -C "$1" ls-files --unmerged) || fail "Cannot inspect the index: $1"
+    [[ -z "$unmerged" ]] || fail "Unresolved index conflicts: $1"
     branch=$(git -C "$1" symbolic-ref --quiet --short HEAD) || fail "Detached HEAD: $1"
-    state=$(git -C "$1" status --porcelain --untracked-files=normal) || fail "Cannot inspect $1"
-    [[ -z "$state" ]] || fail "Dirty working tree: $1"
     upstream=$(git -C "$1" rev-parse --symbolic-full-name '@{upstream}') ||
         fail "Missing upstream: $1 ($branch)"
 }
@@ -48,6 +63,10 @@ while IFS= read -r record; do
     repo=$(repo_path "$record") || exit 1
     inspect "$repo"
     printf '%s [%s] tracks %s\n' "$repo" "$branch" "$upstream"
+    state=$(git -C "$repo" status --porcelain --untracked-files=normal) || fail "Cannot inspect $repo"
+    if [[ -n "$state" ]]; then
+        printf 'Local changes in %s:\n%s\n' "$repo" "$state"
+    fi
     repos+=("$repo")
     branches+=("$branch")
     upstreams+=("$upstream")
@@ -85,6 +104,11 @@ for i in "${!repos[@]}"; do
     else
         fail "Diverged history: $repo"
     fi
+    if [[ "$head" != "$target" ]]; then
+        # Use Git's fast-forward tree update checks without updating the index or checkout.
+        git -C "$repo" read-tree --dry-run -m -u "$head" "$target" ||
+            fail "Fast-forward would conflict with local state: $repo"
+    fi
     heads+=("$head")
     targets+=("$target")
 done
@@ -97,7 +121,7 @@ for i in "${!repos[@]}"; do
         fail "Checkout changed during synchronization: $repo"
     # Complete the pull using the exact commit checked during preflight.
     if [[ "${heads[i]}" != "${targets[i]}" ]]; then
-        git -C "$repo" merge --ff-only --no-autostash "${targets[i]}" ||
+        git -C "$repo" merge --ff-only --no-autostash --no-overwrite-ignore "${targets[i]}" ||
             fail "Fast-forward failed: $repo. See the preceding synchronization results."
     fi
     printf 'Synchronized: %s\n' "$repo"
@@ -111,6 +135,11 @@ while IFS= read -r record; do
     done
     [[ "$repo" == "$synced" ]] || fail "New dependency needs synchronization: $repo"
 done <<< "$records"
+
+printf '%s\n' 'Workspace synchronization complete.'
+if ((sync_only)); then
+    exit 0
+fi
 
 bash "$source_tools/newage_all_configure.sh" || fail "Configuration failed"
 printf '%s\n' 'Configuration complete.'
