@@ -366,3 +366,5 @@ Repository orientation:
 Purpose.NewAge
 
 Use scripts, purpose files, project files, and lane/context helpers as source of truth.
+
+See [NewAge testing](NewAge-Testing.md) for test registration, discovery, execution, and workspace recovery.

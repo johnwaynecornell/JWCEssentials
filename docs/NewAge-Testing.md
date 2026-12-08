@@ -1,0 +1,65 @@
+# NewAge testing
+
+Enter the workspace with the usual NewAge context and run tests from the repository root. The test commands require Python 3.9 or later. Native testing also requires CTest 3.25 or later, and managed execution requires the repository's .NET SDK. Follow the workspace [configuration and build instructions](NewAge_Prompt.md).
+
+```bash
+./test-native Debug --list --json
+./test-native Debug --select native:C/Mercury:mercury_test_shift
+./test-managed Release --list
+./test-managed Debug --select managed:UltraNumber.Tests --json
+```
+
+Both commands use the active NewAge configuration and platform lane by default. The wrappers set the NewAge runtime search paths. Use the configuration argument to keep managed and native dependencies in the same lane.
+
+## Native registration
+
+Include `CTest` in each standalone CMake root and declare executable targets in their usual directories.
+
+```cmake
+register_native_test(
+    NAME test_dynamic_library
+    TARGET test_dynamic_library
+    ARGS "$<TARGET_FILE:dynamic_library_fixture>"
+    LABELS unit dynamic-library
+    TIMEOUT 30
+)
+```
+
+Use `WORKING_DIRECTORY`, `ENVIRONMENT`, `SKIP_RETURN_CODE`, `SKIP_REGULAR_EXPRESSION`, and `PLATFORMS` for CTest settings and platform filtering. `REQUIRES_ENVIRONMENT` declares variables that must be present for the NewAge runner. Use `INTERACTIVE` for tests requiring deliberate selection, and `SERIAL` or `RESOURCE_LOCK` for shared resources within a CTest invocation. Keep assertions enabled in Release wherever a test uses them.
+
+List independent CMake roots in `Dev/native-test-roots.lst`. CTest's generated files in each lane's build directory are the inventory. The NewAge native build helper removes its success marker before configuring and recreates it after CMake completes generation. The catalog checks tracked CMake input timestamps and queries CTest afresh. If the marker is stale, regenerate through the NewAge build command. An executable can still be unavailable after a successful generation.
+
+CrystalCatalyst desktop tests require an isolated desktop. Enable `CRYSTAL_DESKTOP_TESTS` in the root lane's CMake cache and regenerate. On Linux, set `CRYSTAL_CLIPBOARD_TEST_BACKEND` to `x11`, `wayland`, or `wayland-native` to register a clipboard integration group. X11 clipboard coverage needs a reachable display without its own clipboard manager. Wayland coverage also needs XWayland for the hidden window fixtures. The fallback Wayland group uses `wl-copy`, `wl-paste`, and `timeout`. The native group requires compositor data-control support. Use `--include-interactive` in a single invocation for desktop tests. Use `ctest -LE interactive` for unattended direct CTest runs when desktop tests are registered.
+
+## Managed registration
+
+Commit `managed-tests.json` at the repository root. Version 1 has a `tests` array and optional `exclusions` map from project paths to reasons.
+
+```json
+{
+  "version": 1,
+  "tests": [
+    { "id": "UltraNumber.Tests", "project": "Project/Mercury.net/UltraNumber.Tests/UltraNumber.Tests.csproj" }
+  ]
+}
+```
+
+The default runner is `dotnet-test` for VSTest projects. Use `runner: "dotnet-run"` for an executable test with an exit-code contract. Optional fields include `configuration`, `framework`, `args`, `labels`, `platforms` (Python platform names such as `linux` and `win32`), and `requiresEnvironment` (variable names). Match a configuration override to the staged native dependencies when a project uses them. Discovery checks conventional declarations in project files. Register executable tests and projects whose test SDK is declared through shared MSBuild imports explicitly.
+
+## Catalog and results
+
+Add `--json` for the version 1 envelope. `tests` contains descriptors with stable `id`, `runner`, `configuration`, `labels`, `readiness`, and a readiness reason when available. IDs follow `native:<cmake-root>:<ctest-name>` or `managed:<manifest-id>`. Repeat `--select` for multiple IDs.
+
+`results` contains per-ID status and duration where available. Status values are `passed`, `failed`, `skipped`, `unavailable`, or `not-run`. A managed result describes the registered project as a whole. `executions` records runner batches with selected IDs, exit status, duration, stdout, and stderr. CTest handles its own fixture selection, timeouts, and resource rules. `errors` contains discovery and execution errors. Discovery leaves results and executions empty. Ctrl+C cancels an active runner and returns 130.
+
+A future Crystal Test Explorer can invoke the same repository front doors and consume the versioned JSON on stdout. The runner has no dependency on CrystalCatalyst or its graphics stack.
+
+## Coordinated workspace recovery
+
+```bash
+newage_panic.sh --dry-run
+newage_panic.sh Release --fresh
+newage_panic.sh Both
+```
+
+The script checks the dependency inventory and all worktrees before synchronization. Non-main branches require confirmation at a terminal before fetching. Dry-run mode examines local checkout state. Synchronization fetches tracked upstreams, checks ancestry, and fast-forwards to the verified commits. Local commits ahead of upstream are preserved. Diverged histories and dirty or detached checkouts stop the workflow. After syncing, the script recalculates dependency order and reports newly introduced repositories for manual synchronization. It configures from the updated JWCEssentials source and builds with the refreshed installed scripts. Each completed sync is reported so partial updates are visible.
