@@ -214,12 +214,14 @@ def native_results(repo, group):
     return results, dict(ids=[test["id"] for test in group], **batch)
 
 
-def managed_result(repo, test, *, stream=False):
+def managed_result(repo, test, *, stream=False, build=False):
     run = test["runner"] == "dotnet-run"
     project = str(repo / test["project"])
     argv = ["dotnet", "run", "--project", project] if run else ["dotnet", "test", project]
     configuration = test["configuration"]
     argv += ["--configuration", configuration]
+    if not build:
+        argv.append("--no-build")
     env = dict(os.environ, NewAge_Config=configuration)
     active = os.environ.get("NewAge_Config")
     lane = os.environ.get("NewAge_Lane")
@@ -267,8 +269,11 @@ def main():
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--include-interactive", action="store_true")
+    parser.add_argument("--build", action="store_true", help="Build managed test projects before running")
     parser.add_argument("--select", action="append", default=[], metavar="ID")
     args = parser.parse_args()
+    if args.build and args.runner != "managed":
+        parser.error("--build requires the managed runner")
     repo = args.repo.resolve()
     errors, tests, results, executions = [], [], [], []
     cancelled = False
@@ -307,7 +312,7 @@ def main():
                 else:
                     if not args.json:
                         print(f"[test] {identity} ({test['configuration']})", flush=True)
-                    result, execution = managed_result(repo, test, stream=not args.json)
+                    result, execution = managed_result(repo, test, stream=not args.json, build=args.build)
                     results.append(result)
                     executions.append(execution)
             for group in groups.values():

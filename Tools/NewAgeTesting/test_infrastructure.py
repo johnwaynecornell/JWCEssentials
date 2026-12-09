@@ -124,6 +124,7 @@ register_native_test(NAME desktop TARGET probe INTERACTIVE REQUIRES_ENVIRONMENT 
             'assert args[args.index("--framework") + 1] == "net10.0"\n'
             'assert os.environ["NewAge_Config"] == "Release"\n'
             'assert "/lib/Release/" in os.environ["LD_LIBRARY_PATH"]\n'
+            'assert ("--no-build" in args) == ("--expect-build" not in args)\n'
             'if "--force-failure" in args: sys.exit(9)\n'
             'output = pathlib.Path(args[args.index("--results-directory") + 1]) / "test.trx"\n'
             f'output.write_text({trx!r})\n', encoding="utf-8")
@@ -135,6 +136,9 @@ register_native_test(NAME desktop TARGET probe INTERACTIVE REQUIRES_ENVIRONMENT 
                                          NewAge_Lane=lane, PATH=f"{self.root}:{os.environ['PATH']}",
                                          LD_LIBRARY_PATH=str(self.root / "lib" / "Debug" / lane))):
             result, execution = catalog.managed_result(self.root, test)
+            self.assertEqual(result["status"], "passed", execution["stderr"])
+            result, execution = catalog.managed_result(self.root, dict(test, args=["--expect-build"]),
+                                                       build=True)
             self.assertEqual(result["status"], "passed", execution["stderr"])
             result, execution = catalog.managed_result(self.root, dict(test, args=["--force-failure"]))
             self.assertEqual(result["status"], "failed")

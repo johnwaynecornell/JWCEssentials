@@ -11,6 +11,7 @@ runs native then managed tests for each repository.
 
 Options:
   --list                  Discover tests without running them.
+  --build                 Build managed projects before testing.
   --json                  Emit one JSON report for the dispatch.
   --select ID             Select a test ID in one repository and runner.
   --include-interactive   Allow registered interactive tests.
@@ -35,11 +36,15 @@ case "$mode" in
 esac
 
 json=0
+build=0
 args=()
 while (($#)); do
     case "$1" in
         -h|--help|help) usage; exit 0 ;;
         --json) json=1 ;;
+        --build)
+            [[ "$mode" != native ]] || { echo "--build requires managed or coordinated mode." >&2; exit 2; }
+            build=1 ;;
         --list|--include-interactive|Debug|debug|Release|release) args+=("$1") ;;
         --select)
             if (($# < 2)) || [[ "$target" == all || "$mode" == coordinated || "$2" == -* ]]; then
@@ -68,6 +73,7 @@ fi
 
 dispatch() {
     local repo path runner registration output status result=0 invoked=0
+    local runner_args
     for repo in "${repos[@]}"; do
         path=$(newage_to_unix_path "$repo")
         [[ "$path" == /* ]] || path="$NewAge/$path"
@@ -89,11 +95,13 @@ dispatch() {
             invoked=1
             printf '[test] %s / %s\n' "$repo" "$runner" >&2
             status=0
+            runner_args=("${args[@]}")
+            if ((build)) && [[ "$runner" == managed ]]; then runner_args+=(--build); fi
             if ((json)); then
-                output=$(bash "$tools/newage_test.sh" "$runner" "$repo" "${args[@]}" --json) || status=$?
+                output=$(bash "$tools/newage_test.sh" "$runner" "$repo" "${runner_args[@]}" --json) || status=$?
                 printf '%s\0' "$repo" "$runner" "$status" "$output"
             else
-                bash "$tools/newage_test.sh" "$runner" "$repo" "${args[@]}" || status=$?
+                bash "$tools/newage_test.sh" "$runner" "$repo" "${runner_args[@]}" || status=$?
             fi
             if ((status == 130)); then return 130; fi
             if ((status != 0)); then

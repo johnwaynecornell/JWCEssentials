@@ -11,6 +11,7 @@ Configuration defaults to NewAge_Config, or Debug.
 
 Options:
   --list                  Discover tests without running them.
+  --build                 Build managed projects before testing.
   --json                  Emit a structured test catalog or execution report.
   --select ID             Select a test by ID. Repeat to select multiple tests.
   --include-interactive   Allow registered interactive tests.
@@ -45,6 +46,9 @@ while (($#)); do
             args+=("$1" "$2")
             shift
             ;;
+        --build)
+            [[ "$runner" == managed ]] || { echo "--build requires the managed runner." >&2; exit 2; }
+            args+=("$1") ;;
         --list|--json|--include-interactive) args+=("$1") ;;
         *) printf 'Unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
     esac

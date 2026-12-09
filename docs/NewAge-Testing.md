@@ -47,6 +47,8 @@ CrystalCatalyst desktop tests require an isolated desktop. Enable `CRYSTAL_DESKT
 
 ## Managed registration
 
+Managed tests use existing binaries in the selected configuration by default. Run the workspace build after changing source, or pass `--build` to the managed test command to restore and build before testing. The dispatcher also accepts `--build` in coordinated mode and applies it to the managed runner.
+
 Commit `managed-tests.json` at the repository root. Version 1 has a `tests` array and optional `exclusions` map from project paths to reasons.
 
 ```json
