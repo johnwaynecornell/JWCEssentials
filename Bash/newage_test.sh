@@ -34,7 +34,8 @@ if ! command -v "$python" >/dev/null; then
 fi
 
 if [[ "$runner" == native ]]; then
-    while IFS= read -r root; do
+    while IFS= read -r root || [[ -n "$root" ]]; do
+        root=${root%$'\r'}
         [[ -z "$root" ]] && continue
         build=$(newage_native_build_path "$repo/$root")
         args+=(--root "$root" "$(newage_to_windows_path "$build")")
