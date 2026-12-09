@@ -135,7 +135,7 @@ if [ ! -f "$NewAge/JWCEssentials/Dev/NewAge.dev.sh" ]; then
   exit 1
 fi
 
-. $NewAge/JWCEssentials/Dev/NewAge.dev.sh
+. "$NewAge/JWCEssentials/Dev/NewAge.dev.sh"
 
 for config in "${BUILD_CONFIGS[@]}"; do
     echo
