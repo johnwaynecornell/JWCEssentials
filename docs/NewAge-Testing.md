@@ -1,6 +1,6 @@
 # NewAge testing
 
-Enter the workspace with the usual NewAge context and run tests from the repository root. The test commands require Python 3.9 or later. Native testing also requires CTest 3.25 or later, and managed execution requires the repository's .NET SDK. Follow the workspace [configuration and build instructions](NewAge_Prompt.md).
+Enter the workspace with the usual NewAge context and run tests from the repository root. The test commands require Python 3.9 or later. On Windows 10, you can install Python from the Microsoft Store and then check `python --version` in Git Bash. On Ubuntu, check `python3 --version`. The runner uses the Python standard library. Native testing also requires CTest 3.25 or later, and managed execution requires the repository's .NET SDK. Follow the workspace [configuration and build instructions](NewAge_Prompt.md).
 
 ```bash
 ./test-native Debug --list --json
@@ -10,6 +10,18 @@ Enter the workspace with the usual NewAge context and run tests from the reposit
 ```
 
 The repository commands use the installed workspace runner. Run `newage_all_configure.sh` after updating JWCEssentials to refresh the copy in `$NewAge/bin`. From any directory in the workspace context, use `newage_test.sh native JWCEssentials --list` or `newage_test.sh managed NewLib --list`.
+
+## Workspace test dispatch
+
+```bash
+newage_test_invoke.sh coordinated all Debug
+newage_test_invoke.sh managed NewLib Release --list
+newage_test_invoke.sh native all --list --json
+```
+
+`all` uses the dependency order of the workspace inventory. Coordinated mode runs the registered native and managed suites for each repository in that order. It skips missing registrations in workspace-wide and coordinated runs, reports missing repositories as errors, and continues after a failing runner so you can see the other results. The command exits nonzero when a runner fails or no runners are registered. Use a single repository and runner with `--select`.
+
+Dispatcher JSON contains a versioned `runs` array. Each run has a repository, runner, exit code, and the original runner's JSON report. Progress goes to stderr.
 
 Both commands use the active NewAge configuration and platform lane by default. The wrappers set the NewAge runtime search paths. Use the configuration argument to keep managed and native dependencies in the same lane.
 

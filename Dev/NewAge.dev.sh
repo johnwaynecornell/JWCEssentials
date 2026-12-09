@@ -543,7 +543,7 @@ newage_native_build_directory() {
     local build_dir
     build_dir="$(newage_native_build_path "$source_dir")"
 
-    echo "[build_native] Using build directory: $build_dir"
+    printf '[build_native] %s (%s)\n  Build directory: %s\n' "$source_dir" "$config" "$build_dir"
     mkdir -p "$build_dir"
     cd "$build_dir"
 
@@ -572,6 +572,7 @@ newage_managed_build_directory() (
     local build_args=(--configuration "$config")
 
     cd "$rel_project_path" || return 1
+    printf '[build_managed] %s (%s)\n' "$PWD" "$config"
     if [ "${NEWAGE_BUILD_FRESH:-0}" = "1" ]; then
         build_args+=(--no-incremental)
     fi
