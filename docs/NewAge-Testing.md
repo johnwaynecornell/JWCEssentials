@@ -21,7 +21,7 @@ newage_test_invoke.sh native all --list --json
 
 `all` uses the dependency order of the workspace inventory. Coordinated mode runs the registered native and managed suites for each repository in that order. It skips missing registrations in workspace-wide and coordinated runs, reports missing repositories as errors, and continues after a failing runner so you can see the other results. The command exits nonzero when a runner fails or no runners are registered. Use a single repository and runner with `--select`.
 
-Dispatcher JSON contains a versioned `runs` array. Each run has a repository, runner, exit code, and the original runner's JSON report. Progress goes to stderr.
+Dispatcher JSON contains a versioned `runs` array. Each run has a repository, runner, exit code, and the original runner's JSON report. Dispatch progress goes to stderr. Human-readable managed runs stream the test runner’s stdout and stderr as it runs. With `--json`, those streams are captured in the execution report.
 
 Both commands use the active NewAge configuration and platform lane by default. The wrappers set the NewAge runtime search paths. Use the configuration argument to keep managed and native dependencies in the same lane.
 

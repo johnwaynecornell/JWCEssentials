@@ -13,12 +13,13 @@ import time
 import xml.etree.ElementTree as ET
 
 
-def process(argv, cwd, env=None):
+def process(argv, cwd, env=None, *, stream=False):
     start = time.monotonic()
     options = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
                if os.name == "nt" else {"start_new_session": True})
+    output = None if stream else subprocess.PIPE
     try:
-        child = subprocess.Popen(argv, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        child = subprocess.Popen(argv, cwd=cwd, env=env, stdout=output, stderr=output,
                                  text=True, encoding="utf-8", errors="replace", **options)
     except OSError as error:
         return dict(exitCode=None, durationSeconds=0, stdout="", stderr=str(error))
@@ -38,7 +39,7 @@ def process(argv, cwd, env=None):
         child.communicate()
         raise
     return dict(exitCode=child.returncode, durationSeconds=round(time.monotonic() - start, 3),
-                stdout=stdout, stderr=stderr)
+                stdout=stdout or "", stderr=stderr or "")
 
 
 def descriptor(identity, runner, configuration, labels, reason=None):
@@ -213,7 +214,7 @@ def native_results(repo, group):
     return results, dict(ids=[test["id"] for test in group], **batch)
 
 
-def managed_result(repo, test):
+def managed_result(repo, test, *, stream=False):
     run = test["runner"] == "dotnet-run"
     project = str(repo / test["project"])
     argv = ["dotnet", "run", "--project", project] if run else ["dotnet", "test", project]
@@ -242,7 +243,7 @@ def managed_result(repo, test):
     with tempfile.TemporaryDirectory() as tmp:
         if not run:
             argv += ["--logger", "trx", "--results-directory", tmp]
-        execution = process(argv + test["args"], repo, env)
+        execution = process(argv + test["args"], repo, env, stream=stream)
         status = {0: "passed", None: "unavailable"}.get(execution["exitCode"], "failed")
         if status == "passed" and not run:
             counters = [counter for report in Path(tmp).glob("*.trx")
@@ -304,7 +305,9 @@ def main():
                 elif args.runner == "native":
                     groups.setdefault(test["root"], []).append(test)
                 else:
-                    result, execution = managed_result(repo, test)
+                    if not args.json:
+                        print(f"[test] {identity} ({test['configuration']})", flush=True)
+                    result, execution = managed_result(repo, test, stream=not args.json)
                     results.append(result)
                     executions.append(execution)
             for group in groups.values():

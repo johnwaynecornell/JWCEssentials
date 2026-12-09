@@ -62,7 +62,7 @@ upstreams=()
 while IFS= read -r record; do
     repo=$(repo_path "$record") || exit 1
     inspect "$repo"
-    printf '%s [%s] tracks %s\n' "$repo" "$branch" "$upstream"
+    printf '[sync] Inspecting %s [%s] tracks %s\n' "$repo" "$branch" "$upstream"
     state=$(git -C "$repo" status --porcelain --untracked-files=normal) || fail "Cannot inspect $repo"
     if [[ -n "$state" ]]; then
         printf 'Local changes in %s:\n%s\n' "$repo" "$state"
@@ -92,6 +92,7 @@ for i in "${!repos[@]}"; do
     repo=${repos[i]}
     remote=$(git -C "$repo" config --get "branch.${branches[i]}.remote") ||
         fail "Missing upstream remote: $repo"
+    printf '[sync] Fetching %s [%s] from %s\n' "$repo" "${branches[i]}" "$remote"
     git -C "$repo" fetch --prune -- "$remote" || fail "Fetch failed: $repo"
     head=$(git -C "$repo" rev-parse HEAD)
     target=$(git -C "$repo" rev-parse --verify "${upstreams[i]}^{commit}") ||
@@ -115,6 +116,7 @@ done
 
 for i in "${!repos[@]}"; do
     repo=${repos[i]}
+    printf '[sync] Updating %s [%s] against %s\n' "$repo" "${branches[i]}" "${upstreams[i]}"
     inspect "$repo"
     [[ "$branch" == "${branches[i]}" && "$upstream" == "${upstreams[i]}" &&
         "$(git -C "$repo" rev-parse HEAD)" == "${heads[i]}" ]] ||
