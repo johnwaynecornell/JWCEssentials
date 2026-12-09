@@ -13,6 +13,8 @@ Default REPO_LIST_FILE is \$NewAge/NewAgeRepo.lst
 EOF
 }
 
+case "${1:-}" in -h|--help) usage; exit 0 ;; esac
+
 if [ -z "${NewAge:-}" ]; then
     echo "[newage_all_configure] ERROR: NewAge environment variable is not set." >&2
     exit 1
@@ -36,6 +38,10 @@ while IFS= read -r record || [ -n "$record" ]; do
     
     REPO_NAME=$(echo "$record" | cut -d'|' -f1)
     REPO_DIR="$NewAge/$REPO_NAME"
+    if [[ ! -d "$REPO_DIR" ]]; then
+        echo "[newage_all_configure] ERROR: Missing repository $REPO_DIR. Acquire it or correct the workspace inventory." >&2
+        exit 1
+    fi
     CONFIG_SCRIPT="$REPO_DIR/configure.sh"
     
     if [ -f "$CONFIG_SCRIPT" ]; then

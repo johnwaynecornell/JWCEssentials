@@ -31,6 +31,10 @@ Options:
   --no-native
       Skip collecting native artifact lanes (\$NewAge/bin and \$NewAge/lib).
 
+  --native-lane OS/ARCH/TOOLCHAIN
+      Collect only this native lane for each requested configuration.
+      Fail before copying if a requested lane has no staged files.
+
   --no-managed
       Skip collecting managed project bin directories from repositories.
 
@@ -56,7 +60,8 @@ Arguments:
 Behavior:
   - Creates a NewAge-shaped PACKAGE_ROOT.
   - Copies include, bin, lib, and DotNet/Libs/lib surfaces.
-  - Copies managed project bin directories while preserving repo-relative paths.
+  - Copies whole managed project bin directories, independently of Config,
+    while preserving repo-relative paths.
   - Uses SOURCE_NEWAGE/NewAgeRepo.lst to discover repos.
 EOF
 }
@@ -72,34 +77,6 @@ warn() {
 fail() {
     printf '[%s] ERROR: %s\n' "$SCRIPT_NAME" "$*" >&2
     exit 1
-}
-
-is_windows_shell() {
-    case "$(uname -s)" in
-        CYGWIN*|MINGW*|MSYS*) return 0 ;;
-        *) return 1 ;;
-    esac
-}
-
-canonical_path() {
-    local path="$1"
-
-    if [ -d "$path" ]; then
-        (cd "$path" && pwd -P)
-        return
-    fi
-
-    local dir
-    local base
-
-    dir="$(dirname "$path")"
-    base="$(basename "$path")"
-
-    if [ -d "$dir" ]; then
-        printf '%s/%s\n' "$(cd "$dir" && pwd -P)" "$base"
-    else
-        printf '%s\n' "$path"
-    fi
 }
 
 copy_dir_contents() {
@@ -256,32 +233,19 @@ collect_native_lanes() {
     local config
 
     for config in "${configs[@]}"; do
-        if [ -d "$source_newage/bin/$config" ]; then
-            copy_dir_contents "$source_newage/bin/$config" "$package_root/bin/$config"
+        local selection="$config${NATIVE_LANE:+/$NATIVE_LANE}"
+        if [ -d "$source_newage/bin/$selection" ]; then
+            copy_dir_contents "$source_newage/bin/$selection" "$package_root/bin/$selection"
         else
-            warn "No staged bin config found: $source_newage/bin/$config"
+            warn "No staged bin directory: $source_newage/bin/$selection"
         fi
 
-        if [ -d "$source_newage/lib/$config" ]; then
-            copy_dir_contents "$source_newage/lib/$config" "$package_root/lib/$config"
+        if [ -d "$source_newage/lib/$selection" ]; then
+            copy_dir_contents "$source_newage/lib/$selection" "$package_root/lib/$selection"
         else
-            warn "No staged lib config found: $source_newage/lib/$config"
+            warn "No staged lib directory: $source_newage/lib/$selection"
         fi
     done
-}
-
-relative_path_from_to() {
-    local base="$1"
-    local path="$2"
-
-    if command -v realpath >/dev/null 2>&1; then
-        realpath --relative-to="$base" "$path"
-        return
-    fi
-
-    # Fallback: this assumes path starts with base.
-    path="${path#"$base"/}"
-    printf '%s\n' "$path"
 }
 
 transform_bin_dir() {
@@ -296,18 +260,9 @@ transform_bin_dir() {
         return 0
     fi
 
-    local rel_project_dir
-    rel_project_dir="$(relative_path_from_to "$repo_root" "$project_dir")"
+    local dest_bin="$package_root/$repo_rel${project_dir#"$repo_root"}/bin"
 
-    local dest_bin="$package_root/$repo_rel/$rel_project_dir/bin"
-
-    rm -rf "$dest_bin"
-    mkdir -p "$(dirname "$dest_bin")"
-    cp -a "$source_bin" "$dest_bin"
-
-    log "Copied managed bin:"
-    log "  $source_bin"
-    log "  -> $dest_bin"
+    copy_dir_replace "$source_bin" "$dest_bin"
 }
 
 collect_repo_includes_for_repo() {
@@ -334,19 +289,23 @@ collect_managed_bins_for_repo() {
 
     local repo_root="$source_newage/$repo_rel"
 
-    if [ ! -d "$repo_root" ]; then
-        warn "Skipping missing repo: $repo_root"
-        return 0
-    fi
-
-    add_package_repo_entry "$package_root" "$repo_rel"
-
+    local projects csproj found=0
+    # Follow the registered root itself (for detached checkouts), but avoid
+    # traversing directory links inside the checkout.
+    projects="$(find -H "$repo_root" -type d \( -name .git -o -name bin -o -name obj \) -prune -o -name '*.csproj' -type f -print)"
     while IFS= read -r csproj; do
+        [[ -n "$csproj" ]] || continue
         local project_dir
         project_dir="$(dirname "$csproj")"
 
-        transform_bin_dir "$repo_root" "$repo_rel" "$package_root" "$project_dir"
-    done < <(find "$repo_root" -name '*.csproj' -type f | sort)
+        if [[ -d "$project_dir/bin" ]]; then
+            transform_bin_dir "$repo_root" "$repo_rel" "$package_root" "$project_dir"
+            found=1
+        fi
+    done <<< "$projects"
+    if [[ -n "$projects" && "$found" == 0 ]]; then
+        warn "No project bin directories in $repo_rel. Build its managed projects or supply their output separately."
+    fi
 }
 
 collect_managed_bins_from_repo_list() {
@@ -358,7 +317,8 @@ collect_managed_bins_from_repo_list() {
         fail "Missing repo list: $repo_list"
     fi
 
-    while IFS= read -r repo_rel; do
+    while IFS= read -r repo_rel || [[ -n "$repo_rel" ]]; do
+        repo_rel="${repo_rel%%|*}"
         # Trim simple whitespace.
         repo_rel="$(printf '%s' "$repo_rel" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
 
@@ -368,7 +328,17 @@ collect_managed_bins_from_repo_list() {
             \#*) continue ;;
         esac
 
+        case "/$repo_rel/" in
+            //*|*/../*|*/./*|*//*|*\\*) fail "Invalid workspace-relative repository path: $repo_rel" ;;
+        esac
         add_package_repo_entry "$package_root" "$repo_rel"
+
+        if [[ ! -d "$source_newage/$repo_rel" ]]; then
+            if ((COLLECT_MANAGED || REPO_INCLUDES)); then
+                warn "Missing registered checkout: $source_newage/$repo_rel"
+            fi
+            continue
+        fi
 
         if [ "${COLLECT_MANAGED:-1}" = "1" ]; then
             collect_managed_bins_for_repo "$source_newage" "$package_root" "$repo_rel"
@@ -381,29 +351,25 @@ collect_managed_bins_from_repo_list() {
 }
 
 write_package_note() {
-    local source_newage="$1"
-    local package_root="$2"
-    shift 2
+    local package_root="$1"
+    shift
     local configs=("$@")
 
     {
         echo "NewAge package root"
         echo
-        echo "Source NewAge:"
-        echo "  $source_newage"
-        echo
-        echo "Package root:"
-        echo "  $package_root"
-        echo
-        echo "Collected configurations:"
+        echo "Requested native configurations (managed bins are copied whole):"
         for config in "${configs[@]}"; do
             echo "  $config"
         done
         echo
+        echo "Native lane selection: ${NATIVE_LANE:-all available}"
         echo "Created:"
         date
     } > "$package_root/PACKAGE-INFO.txt"
 }
+
+case "${1:-}" in -h|--help) usage; exit 0 ;; esac
 
 if [ "$#" -lt 2 ]; then
     usage >&2
@@ -415,6 +381,7 @@ REPO_INCLUDES=0
 COLLECT_SCRIPTS=0
 COLLECT_INCLUDE=1
 COLLECT_NATIVE=1
+NATIVE_LANE=""
 COLLECT_MANAGED=1
 COLLECT_DOTNET_LIBS=1
 
@@ -434,6 +401,12 @@ while [ "$#" -gt 0 ]; do
             ;;
         --no-native)
             COLLECT_NATIVE=0
+            ;;
+        --native-lane)
+            [[ "${2:-}" =~ ^[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+$ ]] ||
+                fail "Specify --native-lane OS/ARCH/TOOLCHAIN (for example Linux/x86_64/gcc)."
+            NATIVE_LANE="$2"
+            shift
             ;;
         --no-managed)
             COLLECT_MANAGED=0
@@ -469,13 +442,33 @@ else
     CONFIGS=("$@")
 fi
 
-SOURCE_NEWAGE="$(canonical_path "$SOURCE_NEWAGE")"
+[[ -d "$SOURCE_NEWAGE" ]] || fail "SOURCE_NEWAGE does not exist: $SOURCE_NEWAGE"
+SOURCE_NEWAGE="$(cd "$SOURCE_NEWAGE" && pwd -P)"
+PACKAGE_ROOT="$(realpath -m -- "$PACKAGE_ROOT")"
+if [[ "$PACKAGE_ROOT" == "$SOURCE_NEWAGE" || "$PACKAGE_ROOT" == "$SOURCE_NEWAGE/"* ||
+      "$SOURCE_NEWAGE" == "${PACKAGE_ROOT%/}/"* ]]; then
+    fail "Choose a package root outside the source workspace."
+fi
+[[ -f "$SOURCE_NEWAGE/NewAgeRepo.lst" ]] || fail "Missing repo list: $SOURCE_NEWAGE/NewAgeRepo.lst"
+[[ -f "$SOURCE_NEWAGE/JWCEssentials/Bash/in_this_context_Package.sh.src" ]] ||
+    fail "Missing context wrapper source. Keep JWCEssentials available in the source workspace."
 
-mkdir -p "$PACKAGE_ROOT"
-PACKAGE_ROOT="$(canonical_path "$PACKAGE_ROOT")"
+for config in "${CONFIGS[@]}"; do
+    [[ "$config" =~ ^[a-zA-Z0-9_-]+$ ]] || fail "Invalid configuration name: $config"
+done
 
-if [ ! -d "$SOURCE_NEWAGE" ]; then
-    fail "SOURCE_NEWAGE does not exist: $SOURCE_NEWAGE"
+if [[ -n "$NATIVE_LANE" ]]; then
+    ((COLLECT_NATIVE)) || fail "--native-lane cannot be used with --no-native."
+    for config in "${CONFIGS[@]}"; do
+        lane="$config/$NATIVE_LANE"
+        artifact="$(find -L "$SOURCE_NEWAGE/bin/$lane" "$SOURCE_NEWAGE/lib/$lane" -type f -print -quit 2>/dev/null)" || true
+        [[ -n "$artifact" ]] ||
+            fail "No staged native files in $lane. Build or supply that exact lane."
+    done
+fi
+
+if [[ -d "$PACKAGE_ROOT" && -n "$(ls -A -- "$PACKAGE_ROOT")" ]]; then
+    warn "Package root already contains files. Collection can retain stale artifacts. Use a fresh directory for distribution."
 fi
 
 log "Source NewAge: $SOURCE_NEWAGE"
@@ -506,6 +499,6 @@ fi
 
 collect_managed_bins_from_repo_list "$SOURCE_NEWAGE" "$PACKAGE_ROOT"
 
-write_package_note "$SOURCE_NEWAGE" "$PACKAGE_ROOT" "${CONFIGS[@]}"
+write_package_note "$PACKAGE_ROOT" "${CONFIGS[@]}"
 
-log "Package collection complete."
+log "Finished copying available package surfaces. Verify the application requirements before distributing."

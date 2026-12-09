@@ -13,6 +13,8 @@ Default REPO_LIST_FILE is \$NewAge/NewAgeRepo.lst
 EOF
 }
 
+case "${1:-}" in -h|--help) usage; exit 0 ;; esac
+
 if [ -z "${NewAge:-}" ]; then
     echo "[newage_get_deps] ERROR: NewAge environment variable is not set." >&2
     exit 1
@@ -49,6 +51,15 @@ while IFS= read -r record || [ -n "$record" ]; do
     REPO_NAME=$(echo "$record" | cut -d'|' -f1)
     
     echo "[newage_get_deps] Processing $REPO_NAME..."
+    destination="$NewAge/$REPO_NAME"
+    if [[ -e "$destination" || -L "$destination" ]]; then
+        if ! prefix=$(git -C "$destination" rev-parse --show-prefix) || [[ -n "$prefix" ]]; then
+            echo "[newage_get_deps] ERROR: Expected a Git checkout at $destination" >&2
+            exit 1
+        fi
+        echo "[newage_get_deps] Keeping existing checkout: $destination"
+        continue
+    fi
     bash "$GET_REPO" "$record" || exit 1
 done <<< "$RECORDS"
 

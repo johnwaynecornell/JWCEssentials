@@ -15,6 +15,8 @@ Examples:
 EOF
 }
 
+case "${1:-}" in -h|--help) usage; exit 0 ;; esac
+
 if [ -z "${NewAge:-}" ]; then
     echo "[newage_all_build_native] ERROR: NewAge environment variable is not set." >&2
     exit 1
@@ -39,13 +41,22 @@ while IFS= read -r record || [ -n "$record" ]; do
     REPO_NAME=$(echo "$record" | cut -d'|' -f1)
     REPO_DIR="$NewAge/$REPO_NAME"
     BUILD_SCRIPT="$NewAge/bin/newage_build_native.sh"
-    
-    if [ -f "$BUILD_SCRIPT" ]; then
-        echo "[newage_all_build_native] Building $REPO_NAME..."
-        bash "$BUILD_SCRIPT" "$REPO_NAME" "$@" || exit 1
-    else
-        echo "[newage_all_build_native] Skipping $REPO_NAME (no Bash/newage_build_native.sh found)"
+    if [[ ! -d "$REPO_DIR" ]]; then
+        echo "[newage_all_build_native] ERROR: Missing repository $REPO_DIR. Acquire it or correct the workspace inventory." >&2
+        exit 1
     fi
+    
+    if [[ ! -f "$REPO_DIR/Dev/build_native.sh" &&
+          ! -s "$REPO_DIR/Dev/enabled_futures.lst" ]]; then
+        echo "[newage_all_build_native] Skipping $REPO_NAME (no native build hook or enabled futures)"
+        continue
+    fi
+    if [[ ! -f "$BUILD_SCRIPT" ]]; then
+        echo "[newage_all_build_native] ERROR: Missing $BUILD_SCRIPT. Reconfigure JWCEssentials to install workspace tools." >&2
+        exit 1
+    fi
+    echo "[newage_all_build_native] Building $REPO_NAME..."
+    bash "$BUILD_SCRIPT" "$REPO_NAME" "$@" || exit 1
 done <<< "$RECORDS"
 
 echo "[newage_all_build_native] Complete."
