@@ -2,6 +2,8 @@
 
 > The NewAge environment is the shared workspace, staging, and build convention used by the NewAge-family repositories.
 
+Bringing your own repository? Start with the [NewAge Guest Guide](NewAge-GuestGuide.md).
+
 ## Purpose
 
 This document describes the common environment assumptions shared by repositories such as `NewAge`, `JWCEssentials`, `JWCCommandSpawn`, and `CrystalCatalystLibrary`.
@@ -111,7 +113,7 @@ $NewAge/
   NewAgeRepo.lst
 ```
 
-Repositories are expected to live physically under `$NewAge`. Shared build-facing surfaces such as `include`, `bin`, `lib`, and `DotNet/Libs/lib` are workspace-level paths.
+Inventory records name paths under `$NewAge`. An intentionally external checkout can be exposed there through a directory link or junction where supported. Shared build-facing surfaces such as `include`, `bin`, `lib`, and `DotNet/Libs/lib` are workspace-level paths.
 
 ## Repository List
 
@@ -127,7 +129,7 @@ JWCCommandSpawn
 CrystalCatalystLibrary
 ```
 
-This file is not a package manifest. It does not define URLs, branches, or dependency rules. It is only a lightweight workspace index.
+Records can also use `relative/path|GitURL|branch` to supply acquisition metadata. The active checkout and its Git upstream drive synchronization. Dependency declarations live in each participating repository’s `Dev/NewAgeDeps.lst`. See [registration and dependency ordering](NewAge-GuestGuide.md#declare-dependencies-when-order-matters).
 
 ## Shared Include Directory
 
@@ -210,7 +212,7 @@ On Windows, native executables may need both the staged bin lane and staged lib 
 ```
 export PATH="$NewAge/bin:$PATH"
 export PATH="$NewAge/bin/Debug/Windows/AMD64/msvc:$PATH"
-export PATH="$$NewAge/lib/Debug/Windows/AMD64/msvc:$PATH"
+export PATH="$NewAge/lib/Debug/Windows/AMD64/msvc:$PATH"
 ```
 
 On Linux, staged command executables belong on `PATH`, while staged shared libraries may need `LD_LIBRARY_PATH`, an `ld.so.conf.d` entry, or a later rpath/RUNPATH policy.

@@ -23,6 +23,8 @@ Note:
 EOF
 }
 
+case "${1:-}" in -h|--help) usage; exit 0 ;; esac
+
 if [ -z "${NewAge:-}" ]; then
     echo "[newage_get] ERROR: NewAge environment variable is not set." >&2
     exit 1
@@ -66,6 +68,12 @@ if [ -z "$REPO_NAME" ] || [ -z "$GIT_URL" ]; then
     exit 1
 fi
 
+case "/$REPO_NAME/" in
+    //*|*/../*|*/./*|*//*|*\\*)
+        echo "[newage_get] ERROR: Use a workspace-relative repository path: $REPO_NAME" >&2
+        exit 1 ;;
+esac
+
 DESTINATION="$NewAge/$REPO_NAME"
 
 echo "[newage_get] Target: $REPO_NAME"
@@ -75,10 +83,11 @@ echo "[newage_get] Dest:   $DESTINATION"
 
 if [ ! -e "$DESTINATION" ]; then
     echo "[newage_get] Cloning..."
-    git clone "$GIT_URL" "$DESTINATION"
-    echo "[newage_get] Switching to branch $BRANCH..."
-    git -C "$DESTINATION" switch "$BRANCH" || git -C "$DESTINATION" checkout -b "$BRANCH" "origin/$BRANCH" 2>/dev/null || git -C "$DESTINATION" checkout "$BRANCH"
-    echo "$REPO_NAME" >> "$NewAge/NewAgeRepo.lst"
+    git clone --branch "$BRANCH" -- "$GIT_URL" "$DESTINATION"
+    if ! git -C "$DESTINATION" symbolic-ref --quiet HEAD >/dev/null; then
+        echo "[newage_get] ERROR: $BRANCH resolved to a tag. Use a branch for workspace synchronization." >&2
+        exit 1
+    fi
     newage_add_repo_entry "$REPO_NAME"
 elif [ -d "$DESTINATION/.git" ]; then
     echo "[newage_get] Destination exists and is a git repo. Updating..."

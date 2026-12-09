@@ -126,12 +126,25 @@ case "$BUILD_MODE" in
         ;;
 esac
 
+: "${NewAge:?Enter a configured NewAge workspace first}"
 if [ ! -f "$NewAge/JWCEssentials/Dev/NewAge.dev.sh" ]; then
   echo "Expected run from NewAge workspace root" >&2
   exit 1
 fi
 
 . "$NewAge/JWCEssentials/Dev/NewAge.dev.sh"
+
+repo_path="$NewAge/$REPO_DIR"
+if [[ ! -d "$repo_path" ]]; then
+    echo "[newage_build_managed] ERROR: Repository directory is missing: $repo_path" >&2
+    exit 1
+fi
+if [[ ! -f "$repo_path/Dev/build_managed.sh" &&
+      ! -s "$repo_path/Dev/enabled_futures.lst" ]]; then
+    echo "[newage_build_managed] ERROR: $REPO_DIR has no managed build hook or enabled futures. Use its standalone build or add a build hook." >&2
+    exit 1
+fi
+
 
 for config in "${BUILD_CONFIGS[@]}"; do
     echo

@@ -558,10 +558,10 @@ newage_native_build_directory() {
     touch .newage-configured
 
     if [ "$clean" = "1" ]; then
-        verbose.sh cmake --build . --config "$config" --target clean
+        verbose.sh cmake --build . --config "$config" --target clean || return 1
     fi
 
-    verbose.sh cmake --build . --config "$config"
+    verbose.sh cmake --build . --config "$config" || return 1
 
     cd "$repo_dir"
 }

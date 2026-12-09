@@ -13,6 +13,8 @@ Default REPO_LIST_FILE is \$NewAge/NewAgeRepo.lst
 EOF
 }
 
+case "${1:-}" in -h|--help) usage; exit 0 ;; esac
+
 if [ -z "${NewAge:-}" ]; then
     echo "[newage_dep_sort] ERROR: NewAge environment variable is not set." >&2
     exit 1
@@ -31,7 +33,13 @@ declare -A REPO_TO_RECORD
 
 # Function to parse a record and return RepoName
 get_repo_name() {
-    echo "$1" | cut -d'|' -f1
+    local name="${1%%|*}"
+    case "/$name/" in
+        //*|*/../*|*/./*|*//*|*\\*)
+            echo "[newage_dep_sort] ERROR: Invalid workspace-relative repository path: $name" >&2
+            return 1 ;;
+    esac
+    printf '%s\n' "$name"
 }
 
 # Function to ensure a record has the default branch if it has a GitUrl
