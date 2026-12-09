@@ -30,16 +30,13 @@ Build mode:
 Options:
 
   --fresh
-      Remove CMake configure/cache files before configuring each managed build.
+      Run one non-incremental managed build per selected configuration.
 
   --clean, --target-clean
-      Run the generated build system's clean target before building.
+      Run dotnet clean before building.
 
 Notes:
   managed bins from REPO_DIR will be created.
-
-  When building Both/All with an in-place CMake build, --fresh is strongly
-  recommended and may be enabled automatically by the script.
 EOF
 }
 
@@ -121,10 +118,6 @@ case "$BUILD_MODE" in
         ;;
     Both|both|All|all)
         BUILD_CONFIGS=("Debug" "Release")
-
-        # In-place CMake builds can preserve stale cache/configuration state
-        # across Debug/Release transitions, so make Both/All safe by default.
-        FRESH="1"
         ;;
     *)
         echo "[newage_build_managed] [$REPO_DIR] ERROR: Unknown build mode: $BUILD_MODE" >&2
@@ -138,7 +131,7 @@ if [ ! -f "$NewAge/JWCEssentials/Dev/NewAge.dev.sh" ]; then
   exit 1
 fi
 
-. $NewAge/JWCEssentials/Dev/NewAge.dev.sh
+. "$NewAge/JWCEssentials/Dev/NewAge.dev.sh"
 
 for config in "${BUILD_CONFIGS[@]}"; do
     echo

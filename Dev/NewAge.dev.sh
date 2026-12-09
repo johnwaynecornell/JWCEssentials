@@ -523,12 +523,16 @@ set_lane_environment() {
     [ -n "${CC:-}" ] && newage_log "Compiler: CC=$CC, CXX=$CXX"
 }
 
+newage_native_build_path() {
+    local source_dir="$1"
+    printf '%s/build/%s/%s\n' "$source_dir" "${NewAge_Config:-Debug}"         "${NewAge_Lane:-$(newage_resolve_platform_lane)}"
+}
+
 newage_native_build_directory() {
     local rel_project_path="$1"
 
     # Use environment variables for configuration and flags
     local config="${NewAge_Config:-Debug}"
-    local lane="${NewAge_Lane:-$(newage_resolve_platform_lane)}"
     local fresh="${NEWAGE_BUILD_FRESH:-0}"
     local clean="${NEWAGE_BUILD_CLEAN:-0}"
 
@@ -536,17 +540,22 @@ newage_native_build_directory() {
     repo_dir="$(pwd)"
 
     local source_dir="$repo_dir/$rel_project_path"
-    local build_dir="$source_dir/build/$config/$lane"
+    local build_dir
+    build_dir="$(newage_native_build_path "$source_dir")"
 
-    echo "[build_native] Using build directory: $build_dir"
+    printf '[build_native] %s (%s)\n  Build directory: %s\n' "$source_dir" "$config" "$build_dir"
     mkdir -p "$build_dir"
     cd "$build_dir"
 
+    # Old CTest files can survive a failed configure. Only mark a successful
+    # generation, even when the native build fails later.
+    rm -f .newage-configured
+    local configure_args=(-S "$source_dir" -B . "-DCMAKE_BUILD_TYPE=$config" --no-warn-unused-cli)
     if [ "$fresh" = "1" ]; then
-        verbose.sh cmake -S "$source_dir" -B . -DCMAKE_BUILD_TYPE="$config" --no-warn-unused-cli --fresh
-    else
-        verbose.sh cmake -S "$source_dir" -B . -DCMAKE_BUILD_TYPE="$config" --no-warn-unused-cli
+        configure_args+=(--fresh)
     fi
+    verbose.sh cmake "${configure_args[@]}" || return 1
+    touch .newage-configured
 
     if [ "$clean" = "1" ]; then
         verbose.sh cmake --build . --config "$config" --target clean
@@ -557,28 +566,18 @@ newage_native_build_directory() {
     cd "$repo_dir"
 }
 
-newage_managed_build_directory() {
+newage_managed_build_directory() (
     local rel_project_path="$1"
-
-    # Use environment variables for configuration and flags
     local config="${NewAge_Config:-Debug}"
-    local fresh="${NEWAGE_BUILD_FRESH:-0}"
-    local clean="${NEWAGE_BUILD_CLEAN:-0}"
+    local build_args=(--configuration "$config")
 
-    local repo_dir
-    repo_dir="$(pwd)"
-
-    cd "$repo_dir/$rel_project_path"
-
-    if [ "$fresh" = "1" ]; then
-        verbose.sh dotnet build --no-restore
+    cd "$rel_project_path" || return 1
+    printf '[build_managed] %s (%s)\n' "$PWD" "$config"
+    if [ "${NEWAGE_BUILD_FRESH:-0}" = "1" ]; then
+        build_args+=(--no-incremental)
     fi
-
-    if [ "$clean" = "1" ]; then
-        verbose.sh dotnet clean --configuration "$config"
+    if [ "${NEWAGE_BUILD_CLEAN:-0}" = "1" ]; then
+        verbose.sh dotnet clean --configuration "$config" || return 1
     fi
-
-    verbose.sh dotnet build --configuration "$config"
-
-    cd "$repo_dir"
-}
+    verbose.sh dotnet build "${build_args[@]}"
+)

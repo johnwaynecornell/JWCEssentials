@@ -18,7 +18,7 @@ try_link() {
 
     O="$MyReferencePath/$1"
     pth="$SourceDir"
-    I="$(resolve_path.sh $pth)/$1"
+    I="$(resolve_path.sh "$pth")/$1"
 
     
     echo "O=$O"
@@ -27,6 +27,12 @@ try_link() {
 
     pwd
 
+
+    # A valid existing link already exposes the current output. Replacing
+    # it can invalidate downstream reference checks on an unchanged build.
+    if [[ -f "$I" && "$I" -ef "$O" ]]; then
+        return
+    fi
 
     # Check if the output path already exists as a file or symbolic link and remove it if necessary
     if [ -f "$O" ] || [ -L "$O" ]; then

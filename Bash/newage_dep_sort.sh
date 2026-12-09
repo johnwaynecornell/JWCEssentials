@@ -78,6 +78,7 @@ process_repo() {
     local deps_file="$NewAge/$repo/Dev/NewAgeDeps.lst"
     if [ -f "$deps_file" ]; then
         while IFS= read -r line || [ -n "$line" ]; do
+            line=${line%$'\r'}
             # Ignore comments and blank lines
             [[ "$line" =~ ^[[:space:]]*# ]] && continue
             [[ -z "${line//[[:space:]]/}" ]] && continue
@@ -106,6 +107,7 @@ process_repo() {
 
 # Read initial repos from the list file
 while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
     [[ "$line" =~ ^[[:space:]]*# ]] && continue
     [[ -z "${line//[[:space:]]/}" ]] && continue
     
@@ -121,6 +123,7 @@ done < "$REPO_LIST_FILE"
 # We need to re-read or use an array because we want to maintain the order from the file where possible,
 # but dependencies must come first.
 while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
     [[ "$line" =~ ^[[:space:]]*# ]] && continue
     [[ -z "${line//[[:space:]]/}" ]] && continue
     

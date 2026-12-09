@@ -14,6 +14,7 @@ add_definitions(-DBUILD_JWCESSENTIALS)
 # message(STATUS "${CMAKE_MODULE_PATH}")
 
 project(JWCEssentials)
+include(CTest)
 
 include( "${CMAKE_SOURCE_DIR}/include/JWCEssentials/JWCEssentials.cmake")
 
@@ -104,8 +105,9 @@ add_subdirectory(src/FromSMHasher)
 #get_target_property(OUTPUT_DIR JWCEssentials OUTPUT_DIRECTORY)
 #link_directories( ${OUTPUT_DIR})
 
-add_executable(test src/Test/test.cpp src/Test/test.h)
-target_link_libraries(test PUBLIC JWCEssentials)
+add_executable(jwcessentials_test src/Test/test.cpp src/Test/test.h)
+set_target_properties(jwcessentials_test PROPERTIES OUTPUT_NAME test)
+target_link_libraries(jwcessentials_test PUBLIC JWCEssentials)
 
 add_executable(feffect src/Utils/feffect.cpp)
 add_executable(rand_identifier src/Utils/rand_identifier.cpp)
@@ -119,3 +121,4 @@ shuttle(split_arg bin)
 shuttle(JWCEssentials lib)
 shuttle(feffect bin)
 shuttle(rand_identifier bin)
+register_native_test(NAME jwcessentials_smoke TARGET jwcessentials_test LABELS smoke TIMEOUT 30)

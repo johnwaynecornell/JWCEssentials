@@ -112,6 +112,20 @@ The native build creates the `JWCEssentials` shared library and utility executab
 
 Build outputs may be staged using scripts from the `Bash/` directory.
 
+### Run tests
+
+From this repository’s root in a configured NewAge shell, build the configuration you want to test first. The test commands require Python 3.9 or later.
+
+```bash
+newage_build_coordinated.sh JWCEssentials Debug
+./test-native Debug
+./test-managed Debug
+```
+
+Add `--list` to either test command to see the registered suites. Managed tests use the binaries for the selected configuration. Add `--build` to build before running.
+
+For workspace-wide dispatch, JSON reports, and test registration, see the [NewAge testing guide](docs/NewAge-Testing.md). Existing workspaces can follow the [upgrade notice](NOTICE.20261209.TestInfrastructure.md) to refresh installed tools.
+
 Bash Tooling
 ------------
 

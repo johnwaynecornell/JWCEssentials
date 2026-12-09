@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "tests": [
+    {
+      "id": "AnsiEffectSniffer.Tests",
+      "project": "Project/AnsiEffectSniffer/Tests/AnsiEffectSniffer.Tests/AnsiEffectSniffer.Tests.csproj"
+    },
+    {
+      "id": "MethodTests",
+      "project": "Project/MethodPack/MethodTests/MethodTests.csproj"
+    },
+    {
+      "id": "UltraNumber.Tests",
+      "project": "Project/Mercury.net/UltraNumber.Tests/UltraNumber.Tests.csproj"
+    }
+  ]
+}
