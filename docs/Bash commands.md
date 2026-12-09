@@ -61,7 +61,7 @@ Automatically acquires all dependencies for the current workspace.
 newage_get_deps.sh [REPO_LIST_FILE]
 ```
 
-*   **Logic**: Uses `newage_dep_sort.sh` to find dependencies and `newage_get.sh` to acquire them.
+*   **Logic**: Uses `newage_dep_sort.sh` to find dependencies and `newage_get.sh` to acquire missing checkouts. Existing Git checkouts keep their local branch and upstream. Use `newage_refresh.sh` to synchronize.
 
 ### newage_repo_list.sh
 
@@ -115,7 +115,7 @@ newage_all_build_coordinated.sh [BuildArgs...]
 
 ### newage_collect.sh
 
-Collects built artifacts from a workspace into a standalone, portable package root.
+Copies available staged and managed outputs into a NewAge-shaped package root. See the [Guest Guide](NewAge-GuestGuide.md#collect-a-package-root) for relocation and redistribution checks.
 
 ```bash
 newage_collect.sh [Options] SOURCE_NEWAGE PACKAGE_ROOT [Config...]
@@ -123,10 +123,13 @@ newage_collect.sh [Options] SOURCE_NEWAGE PACKAGE_ROOT [Config...]
 
 *   **Behavior**: Creates a NewAge-shaped directory structure and populates it with headers, bins, and libs.
 *   **Options**:
-    *   `--clone`: Dereference symlinks to create a self-contained package (replaces symlinks with real copies).
+    *   `--clone`: Dereference symlinks on copied surfaces, including managed project outputs.
+    *   `--native-lane OS/ARCH/TOOLCHAIN`: Copy one exact native lane for each requested configuration. A missing or empty selected lane fails before copying.
     *   `--repo-includes`: Also collect the `include` directory from each repository.
     *   `--bash`, `--script`, `-bash`, `-script`: Populate the package `bin` directory with scripts from `$SOURCE_NEWAGE/bin` (excluding `newage_` and `dev_` prefixed ones).
     *   `--no-include`, `--no-native`, `--no-managed`, `--no-dotnet-libs`: Skip specific collection surfaces.
+
+`Config` selects the native directories. Managed project `bin` directories and the staged managed library surface are copied whole. Specify a fresh destination outside the source workspace for a release.
 
 ### NewAge_stage.sh
 
