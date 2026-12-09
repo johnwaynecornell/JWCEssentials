@@ -566,28 +566,17 @@ newage_native_build_directory() {
     cd "$repo_dir"
 }
 
-newage_managed_build_directory() {
+newage_managed_build_directory() (
     local rel_project_path="$1"
-
-    # Use environment variables for configuration and flags
     local config="${NewAge_Config:-Debug}"
-    local fresh="${NEWAGE_BUILD_FRESH:-0}"
-    local clean="${NEWAGE_BUILD_CLEAN:-0}"
+    local build_args=(--configuration "$config")
 
-    local repo_dir
-    repo_dir="$(pwd)"
-
-    cd "$repo_dir/$rel_project_path"
-
-    if [ "$fresh" = "1" ]; then
-        verbose.sh dotnet build --no-restore
+    cd "$rel_project_path" || return 1
+    if [ "${NEWAGE_BUILD_FRESH:-0}" = "1" ]; then
+        build_args+=(--no-incremental)
     fi
-
-    if [ "$clean" = "1" ]; then
-        verbose.sh dotnet clean --configuration "$config"
+    if [ "${NEWAGE_BUILD_CLEAN:-0}" = "1" ]; then
+        verbose.sh dotnet clean --configuration "$config" || return 1
     fi
-
-    verbose.sh dotnet build --configuration "$config"
-
-    cd "$repo_dir"
-}
+    verbose.sh dotnet build "${build_args[@]}"
+)

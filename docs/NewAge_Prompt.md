@@ -368,3 +368,5 @@ Purpose.NewAge
 Use scripts, purpose files, project files, and lane/context helpers as source of truth.
 
 See [NewAge testing](NewAge-Testing.md) for test registration, discovery, execution, and workspace recovery.
+
+Managed builds use MSBuild incrementality in Debug, Release, and Both modes. Use `--fresh` for one non-incremental build per selected configuration or `--clean` to clean the selected configuration before building.

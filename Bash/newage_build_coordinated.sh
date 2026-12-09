@@ -30,7 +30,7 @@ Build mode:
 Options:
   
   --fresh
-      Remove CMake configure/cache files before configuring each managed build.
+      Refresh the native CMake cache and run a non-incremental managed build.
 
   --clean, --target-clean
       Run the generated build system's clean target before building.
@@ -118,10 +118,6 @@ case "$BUILD_MODE" in
         ;;
     Both|both|All|all)
         BUILD_CONFIGS=("Debug" "Release")
-
-        # In-place CMake builds can preserve stale cache/configuration state
-        # across Debug/Release transitions, so make Both/All safe by default.
-        FRESH="1"
         ;;
     *)
         echo "[newage_build_coordinated] ERROR: Unknown build mode: $BUILD_MODE" >&2
@@ -135,7 +131,7 @@ if [ ! -f "$NewAge/JWCEssentials/Dev/NewAge.dev.sh" ]; then
   exit 1
 fi
 
-. $NewAge/JWCEssentials/Dev/NewAge.dev.sh
+. "$NewAge/JWCEssentials/Dev/NewAge.dev.sh"
 
 EXTRA_ARGS=()
 [ "$FRESH" = "1" ] && EXTRA_ARGS+=(--fresh)

@@ -9,6 +9,8 @@ Enter the workspace with the usual NewAge context and run tests from the reposit
 ./test-managed Debug --select managed:UltraNumber.Tests --json
 ```
 
+The repository commands use the installed workspace runner. Run `newage_all_configure.sh` after updating JWCEssentials to refresh the copy in `$NewAge/bin`. From any directory in the workspace context, use `newage_test.sh native JWCEssentials --list` or `newage_test.sh managed NewLib --list`.
+
 Both commands use the active NewAge configuration and platform lane by default. The wrappers set the NewAge runtime search paths. Use the configuration argument to keep managed and native dependencies in the same lane.
 
 ## Native registration
