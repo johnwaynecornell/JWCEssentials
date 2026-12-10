@@ -179,7 +179,6 @@ class SeekTests(unittest.TestCase):
         self.command("seek", self.snapshot((self.a, self.old_a), (self.b, self.old_b)))
         self.git(self.a, "branch", "-f", "main", self.old_a)
         self.git(self.a, "commit", "--allow-empty", "-qm", "experiment")
-        experiment = self.git(self.a, "rev-parse", "HEAD")
         self.assertIn("differs", self.command("status", code=1))
         output = self.command("restore", code=1)
         self.assertIn("moved", output)
@@ -187,12 +186,63 @@ class SeekTests(unittest.TestCase):
         self.checkout(self.b, detached)
         self.assertTrue(self.state.exists())
         self.git(self.a, "switch", "-c", "my-experiment")
-        (self.a / "untracked").touch()
+        (self.a / "tracked").write_text("staged experiment")
+        self.git(self.a, "add", "tracked")
         self.assertIn("local changes", self.command("restore", code=1))
-        (self.a / "untracked").unlink()
+        self.git(self.a, "commit", "-qm", "save staged experiment")
+        experiment = self.git(self.a, "rev-parse", "HEAD")
         self.command("restore")
         self.checkout(self.a, self.old_a, "main")
         self.assertEqual(experiment, self.git(self.a, "rev-parse", "my-experiment"))
+
+    def test_seek_and_restore_leave_untracked_files_in_place(self):
+        scratch = self.a / "scratch notes"
+        scratch.write_text("keep these notes")
+        snapshot = self.snapshot((self.a, self.old_a))
+        self.assertIn("dirty", self.command("read"))
+        self.command("seek", snapshot)
+        self.checkout(self.a, self.old_a)
+        self.assertIn("dirty", self.command("status"))
+        self.assertEqual("keep these notes", scratch.read_text())
+        self.command("restore")
+        self.checkout(self.a, self.new_a, "main")
+        self.assertEqual("keep these notes", scratch.read_text())
+
+    def test_seek_and_restore_refuse_untracked_and_ignored_collisions(self):
+        collision = self.a / "collision file"
+        collision.write_text("tracked content")
+        self.git(self.a, "add", collision.name)
+        self.git(self.a, "commit", "-qm", "track the collision path")
+        destination = self.git(self.a, "rev-parse", "HEAD")
+        self.git(self.a, "switch", "-c", "before-collision", self.old_a)
+        collision.write_text("local content")
+        snapshot = self.snapshot((self.a, destination))
+        for ignored in (False, True):
+            if ignored:
+                (self.a / ".git/info/exclude").write_text("collision file\n")
+            with self.subTest(operation="seek", ignored=ignored):
+                self.assertIn(collision.name, self.command("seek", snapshot, code=1))
+                self.checkout(self.a, self.old_a, "before-collision")
+                self.assertEqual("local content", collision.read_text())
+                # Git can report an ignored collision at switch time, after journaling.
+                self.command("restore")
+                self.assertFalse(self.state.exists())
+
+        collision.unlink()
+        self.git(self.a, "switch", "main")
+        self.command("seek", self.snapshot((self.a, self.old_a)))
+        collision.write_text("local content")
+        for ignored in (True, False):
+            if not ignored:
+                (self.a / ".git/info/exclude").write_text("")
+            with self.subTest(operation="restore", ignored=ignored):
+                self.assertIn(collision.name, self.command("restore", code=1))
+                self.checkout(self.a, self.old_a)
+                self.assertTrue(self.state.exists())
+                self.assertEqual("local content", collision.read_text())
+        collision.unlink()
+        self.command("restore")
+        self.checkout(self.a, destination, "main")
 
     def test_restore_missing_branch_and_repository(self):
         self.command("seek", self.snapshot((self.a, self.old_a), (self.b, self.old_b)))

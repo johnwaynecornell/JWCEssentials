@@ -170,12 +170,12 @@ class Repository:
                 return f"Git operation in progress ({operation})"
         if self.git("ls-files", "--unmerged"):
             return "unresolved index conflicts"
-        if self.dirty():
-            return "working tree or index has local changes"
+        if self.dirty(untracked="no"):
+            return "working tree or index has local changes to tracked paths"
         return None
 
-    def dirty(self):
-        return bool(self.git("status", "--porcelain=v1", "--untracked-files=all",
+    def dirty(self, *, untracked="all"):
+        return bool(self.git("status", "--porcelain=v1", f"--untracked-files={untracked}",
                              "--ignore-submodules=none"))
 
     def contains(self, commit):

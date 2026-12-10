@@ -29,7 +29,7 @@ Seek checks the entire file, and checks registered or otherwise present snapshot
 
 A dry run uses local inspection. An absent object is reported as having unverified remote availability, and the dry run returns nonzero. An actual seek tries the checkout's existing remotes, first requesting the exact commit and then trying advertised heads and tags if needed. It never clones a missing checkout or uses a replacement revision. Missing checkouts, missing-at-capture entries and unavailable revisions produce a partial outcome with a nonzero exit status. Acquire the missing checkouts or arrange for the exact commits to be published, then rerun the same seek. If Git rejects a checkout after execution begins, inspect the recorded operation stages before retrying.
 
-Seek refuses local changes, conflicts and in-progress Git operations in available target checkouts. An ignored build output can also block a switch if it occupies a path needed by the other revision. Move the conflicting files to a safe place and retry. Do not run seek and restore concurrently with manual Git changes, synchronization or workspace reconfiguration.
+Seek and restore refuse to switch checkouts with staged or unstaged changes to tracked paths, unresolved conflicts or in-progress Git operations. Untracked and ignored files can stay in place if the destination does not need their paths. If Git reports a collision, move the conflicting files to a safe place and retry. Read and status still report a checkout with untracked files as dirty. Do not run seek and restore concurrently with manual Git changes, synchronization or workspace reconfiguration.
 
 A detached HEAD means Git is visiting a commit directly. Existing local branch pointers keep their positions. You can build in that state or create a branch if you want to keep developing. Use `status` to compare actual checkouts to the intended commits. It reports missing repositories, manual branch switches and interrupted operations. It returns nonzero if the intended detached checkouts are incomplete or differ from their actual state. Restore before pulling or refreshing.
 
@@ -46,7 +46,7 @@ Restore uses the original local branch if one was attached, or the original comm
 git switch -c my-experiment
 ```
 
-Save or commit local changes before restoring a checkout that still needs to switch. If a branch or repository is missing, resolve the reported issue and run restore again. Restore can finish the available checkouts and retain a record of the remaining work. Once all checkouts are verified, it clears the active record. You can then update the original development branches with `newage_refresh.sh`.
+Save or commit tracked changes before restoring a checkout that still needs to switch. If a branch or repository is missing, resolve the reported issue and run restore again. Restore can finish the available checkouts and retain a record of the remaining work. Once all checkouts are verified, it clears the active record. You can then update the original development branches with `newage_refresh.sh`.
 
 ## Restoration record and historical tooling
 
