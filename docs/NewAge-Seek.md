@@ -2,7 +2,19 @@
 
 NewAge can record the exact Git commits in a development workspace and revisit them on another machine. Share a snapshot with a release to record its source provenance, or keep one while investigating a regression. Use the normal NewAge configure, build, test and collect commands on the pinned sources.
 
-Configure a current JWCEssentials checkout before starting. This installs the command and its Python helper in `$NewAge/bin`. Use Bash on Linux or Git Bash on Windows, Git with `switch` and `rev-parse --path-format` support, and Python 3.9 or later. Run `newage_seek.sh` anywhere for help. Run the workspace commands with `NewAge` set to the development root containing `NewAgeRepo.lst`.
+Use Bash on Linux or Git Bash on Windows, Git with `switch` and `rev-parse --path-format` support, and Python 3.9 or later. The examples use the command installed by configuring a current JWCEssentials checkout. Run `newage_seek.sh` anywhere for help. Run the workspace commands with `NewAge` set to the development root containing `NewAgeRepo.lst`.
+
+## Run from a checkout
+
+If you already have the repositories, point `NewAge` at their workspace root. Use their relative paths in `NewAgeRepo.lst` for capture. You can invoke the launcher directly from JWCEssentials without adding a directory to `PATH`. This Git Bash example also works on Linux after changing the workspace path.
+
+```bash
+export NewAge="/c/src/My.NewAge"
+bash "$NewAge/JWCEssentials/Bash/newage_seek.sh" read
+bash "$NewAge/JWCEssentials/Bash/newage_seek.sh" seek "$HOME/Release.json" --dry-run
+```
+
+Relative snapshot filenames are resolved from your current directory. If the snapshot will switch JWCEssentials itself, run `bash "$NewAge/JWCEssentials/configure.sh" --newage "$NewAge"` first. Then call `bash "$NewAge/bin/newage_seek.sh"` with the seek, status and restore arguments. The installed launcher and helper remain available when the source checkout changes.
 
 ## Capture and share a snapshot
 
@@ -32,6 +44,23 @@ A dry run uses local inspection. An absent object is reported as having unverifi
 Seek and restore refuse to switch checkouts with staged or unstaged changes to tracked paths, unresolved conflicts or in-progress Git operations. Untracked and ignored files can stay in place if the destination does not need their paths. If Git reports a collision, move the conflicting files to a safe place and retry. Read and status still report a checkout with untracked files as dirty. Do not run seek and restore concurrently with manual Git changes, synchronization or workspace reconfiguration.
 
 A detached HEAD means Git is visiting a commit directly. Existing local branch pointers keep their positions. You can build in that state or create a branch if you want to keep developing. Use `status` to compare actual checkouts to the intended commits. It reports missing repositories, manual branch switches and interrupted operations. It returns nonzero if the intended detached checkouts are incomplete or differ from their actual state. Restore before pulling or refreshing.
+
+## Build one repository from a snapshot
+
+Once seek and status succeed, enter the checkout you want to build and follow its own build and test instructions. The other checkouts stay pinned through the build. For a repo with a standalone CMake and CTest workflow, for example:
+
+```bash
+newage_seek.sh seek "$HOME/Release.json" &&
+    newage_seek.sh status &&
+    (
+        cd -- "$NewAge/My Project" &&
+            cmake -S . -B "$HOME/build/My Project/Release" -DCMAKE_BUILD_TYPE=Release &&
+            cmake --build "$HOME/build/My Project/Release" --config Release &&
+            ctest --test-dir "$HOME/build/My Project/Release" -C Release --output-on-failure
+    )
+```
+
+Substitute the actual repository path and use a fresh build directory for the snapshot. If the project's normal build consumes staged NewAge dependencies, configure and build those dependencies at the pinned revisions before building the project. When you finish inspecting or testing the build, restore the workspace as shown below.
 
 ## Restore and preserve experiments
 
