@@ -137,7 +137,7 @@ The collector preserves lanes and required companion files that are already in t
 
 ## Collect binaries from another platform
 
-Build from a normal clone on the machine for the target platform, with the target toolchain and its NewAge context. Keep source synchronization in Git. For example, on a Windows build host with the right compiler:
+Build from a normal clone on the machine for the target platform, with the target toolchain and its NewAge context. Use [workspace revision navigation](NewAge-Seek.md#reproduce-slidescramble-on-another-platform) to pin the same source commits on each release build host. For example, on a Windows build host with the right compiler:
 
 ```bash
 newage_all_build_coordinated.sh Release
@@ -149,7 +149,7 @@ You can collect a foreign native lane on another host after transferring its sta
 
 ## Verify and relocate
 
-Move the package to another directory, start a clean target shell with the required runtime installed, and invoke the packaged commands using its context wrapper. For a Linux package with a staged executable named `guest-probe` and the example hybrid application:
+Run `bash in_this_context.sh status` from the package root to see which native lanes contain files. Move the package to another directory, start a clean target shell with the required runtime installed, and invoke the packaged commands using its context wrapper. For a Linux package with a staged executable named `guest-probe` and the example hybrid application:
 
 ```bash
 bash "$package/in_this_context.sh" Debug/Linux/x86_64/gcc -- guest-probe

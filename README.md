@@ -64,6 +64,8 @@ The native component is built using CMake.
 
 Bringing your own repository? The [NewAge Guest Guide](docs/NewAge-GuestGuide.md) walks through workspace entry, incremental integration, testing, and collecting build outputs.
 
+To share or revisit exact workspace Git revisions for a release, see [NewAge revision navigation](docs/NewAge-Seek.md).
+
 The `newage_go.sh` script is the recommended way to bootstrap a new workspace or update an existing one. It handles cloning `JWCEssentials`, configuring the workspace, and optionally fetching and building other repositories.
 
 To bootstrap a new workspace in `~/NewAge` with `JWCCommandSpawn`:
