@@ -4,18 +4,6 @@ NewAge can record the exact Git commits in a development workspace and revisit t
 
 Use Bash on Linux or Git Bash on Windows, Git with `switch` and `rev-parse --path-format` support, and Python 3.9 or later. The examples use the command installed by configuring a current JWCEssentials checkout. Run `newage_seek.sh` anywhere for help. Run the workspace commands with `NewAge` set to the development root containing `NewAgeRepo.lst`.
 
-## Run from a checkout
-
-If you already have the repositories, point `NewAge` at their workspace root. Use their relative paths in `NewAgeRepo.lst` for capture. You can invoke the launcher directly from JWCEssentials without adding a directory to `PATH`. This Git Bash example also works on Linux after changing the workspace path.
-
-```bash
-export NewAge="/c/src/My.NewAge"
-bash "$NewAge/JWCEssentials/Bash/newage_seek.sh" read
-bash "$NewAge/JWCEssentials/Bash/newage_seek.sh" seek "$HOME/Release.json" --dry-run
-```
-
-Relative snapshot filenames are resolved from your current directory. If the snapshot will switch JWCEssentials itself, run `bash "$NewAge/JWCEssentials/configure.sh" --newage "$NewAge"` first. Then call `bash "$NewAge/bin/newage_seek.sh"` with the seek, status and restore arguments. The installed launcher and helper remain available when the source checkout changes.
-
 ## Capture and share a snapshot
 
 ```bash
@@ -84,6 +72,53 @@ The local record is `$NewAge/.newage/seek-state.json`. NewAge saves it before th
 Updated refresh and panic commands refuse to synchronize while this file exists. Configuration, build, test and collection remain available. Use the installed `newage_all_configure.sh` while pinned. It preserves the installed synchronization guards even when a historical configure script replaces workspace command copies. Historical synchronization scripts invoked directly may predate the guard, so use the installed commands. The installed seek launcher and helper remain in `$NewAge/bin` when an older JWCEssentials checkout has no seek files and when its configuration copies its own Bash scripts back into that directory. If necessary, invoke the installed launcher explicitly as `bash "$NewAge/bin/newage_seek.sh" status`.
 
 The state record stores Git identities. If an originally detached commit is important to keep indefinitely, create a Git reference to it before starting or before expiring reflogs and pruning unreferenced objects. Preserve both the state file and local repositories if moving the workspace during a session.
+## Reproduce SlideScramble on another platform
+
+On the originating workspace, review and publish the revisions, then capture them.
+
+```bash
+newage_seek.sh read "$HOME/SlideScramble.Release.json"
+```
+
+Share the JSON alongside the release information. On each target platform, acquire the required repositories and dependencies, enter its configured NewAge workspace with the native toolchain available, then run the following chain. Choose a fresh package destination outside the workspace on each host.
+
+```bash
+snapshot="$HOME/SlideScramble.Release.json"
+package="$NewAge/../SlideScramble.NewAge"
+
+newage_seek.sh seek "$snapshot" &&
+    newage_seek.sh status &&
+    newage_all_configure.sh &&
+    newage_all_build_coordinated.sh Release &&
+    newage_test_invoke.sh coordinated all Release &&
+    newage_collect.sh --clone "$NewAge" "$package" Release
+```
+
+If any command fails, resolve the issue before declaring the build ready. The chain stops on a partial seek. Use configure and build explicitly because panic also synchronizes with Git remotes and expects ordinary branch development. Inspect collected native file locations with `bash "$package/in_this_context.sh" status` and smoke-test the package on its target platform.
+
+The Linux and Windows native trees can coexist in separately named lanes such as `lib/Release/Linux/x86_64/gcc` and `lib/Release/Windows/AMD64/msvc`. Copy each tested lane and its matching `bin` lane into the corresponding paths in a common distribution tree. Keep each platform's managed runtime-specific outputs and companion assets when their relative paths would otherwise collide. Treat same-path files as a packaging decision and verify the combined distribution on each host. The [Guest Guide](NewAge-GuestGuide.md#collect-binaries-from-another-platform) describes collector lane selection and package surfaces. Collection does not add the snapshot. Publish it separately.
+
+Once you've collected and verified the files, restore and optionally refresh.
+
+```bash
+newage_seek.sh restore && newage_refresh.sh
+```
+
+Pinned Git commits reproduce the committed source inputs. Compiler and SDK versions, external dependencies, build options, environment, generated inputs and timestamps can affect the resulting binaries. Record those inputs as part of the release if you need stronger reproducibility.
+
+
+
+## Run from a checkout
+
+If you already have the repositories, point `NewAge` at their workspace root. Use their relative paths in `NewAgeRepo.lst` for capture. You can invoke the launcher directly from JWCEssentials without adding a directory to `PATH`. This Git Bash example also works on Linux after changing the workspace path.
+
+```bash
+export NewAge="/c/src/My.NewAge"
+bash "$NewAge/JWCEssentials/Bash/newage_seek.sh" read
+bash "$NewAge/JWCEssentials/Bash/newage_seek.sh" seek "$HOME/Release.json" --dry-run
+```
+
+Relative snapshot filenames are resolved from your current directory. If the snapshot will switch JWCEssentials itself, run `bash "$NewAge/JWCEssentials/configure.sh" --newage "$NewAge"` first. Then call `bash "$NewAge/bin/newage_seek.sh"` with the seek, status and restore arguments. The installed launcher and helper remain available when the source checkout changes.
 
 ## Manual recovery without NewAge tooling
 
@@ -123,37 +158,3 @@ Use Bash and Git. The commands below work offline when the original commits and 
     ```
     Moving the state file only clears the record used by NewAge. It does not change any Git checkout. Leave it in place if a repository still needs recovery. The separate `seek.lock` file is reused by the next session. Its existence does not indicate an active session.
 11. Reinstall the workspace commands from recovered JWCEssentials with `bash "$NewAge/JWCEssentials/configure.sh" --newage "$NewAge"`. Resume development. When on branches ready for synchronization, run `newage_refresh.sh` to update them. Refresh requires the usual upstream configuration and may require remote access. Leave intentionally detached development checkouts alone until you decide which branches to update.
-
-## Reproduce SlideScramble on another platform
-
-On the originating workspace, review and publish the revisions, then capture them.
-
-```bash
-newage_seek.sh read "$HOME/SlideScramble.Release.json"
-```
-
-Share the JSON alongside the release information. On each target platform, acquire the required repositories and dependencies, enter its configured NewAge workspace with the native toolchain available, then run the following chain. Choose a fresh package destination outside the workspace on each host.
-
-```bash
-snapshot="$HOME/SlideScramble.Release.json"
-package="$NewAge/../SlideScramble.NewAge"
-
-newage_seek.sh seek "$snapshot" &&
-    newage_seek.sh status &&
-    newage_all_configure.sh &&
-    newage_all_build_coordinated.sh Release &&
-    newage_test_invoke.sh coordinated all Release &&
-    newage_collect.sh --clone "$NewAge" "$package" Release
-```
-
-If any command fails, resolve the issue before declaring the build ready. The chain stops on a partial seek. Use configure and build explicitly because panic also synchronizes with Git remotes and expects ordinary branch development. Inspect collected native file locations with `bash "$package/in_this_context.sh" status` and smoke-test the package on its target platform.
-
-The Linux and Windows native trees can coexist in separately named lanes such as `lib/Release/Linux/x86_64/gcc` and `lib/Release/Windows/AMD64/msvc`. Copy each tested lane and its matching `bin` lane into the corresponding paths in a common distribution tree. Keep each platform's managed runtime-specific outputs and companion assets when their relative paths would otherwise collide. Treat same-path files as a packaging decision and verify the combined distribution on each host. The [Guest Guide](NewAge-GuestGuide.md#collect-binaries-from-another-platform) describes collector lane selection and package surfaces. Collection does not add the snapshot. Publish it separately.
-
-Once you've collected and verified the files, restore and optionally refresh.
-
-```bash
-newage_seek.sh restore && newage_refresh.sh
-```
-
-Pinned Git commits reproduce the committed source inputs. Compiler and SDK versions, external dependencies, build options, environment, generated inputs and timestamps can affect the resulting binaries. Record those inputs as part of the release if you need stronger reproducibility.
