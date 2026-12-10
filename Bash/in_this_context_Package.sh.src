@@ -212,6 +212,7 @@ usage() {
     cat <<EOF
 Usage:
   ./in_this_context.sh [CONFIG] [TOOLCHAIN] -- COMMAND [ARG...]
+  ./in_this_context.sh status
 
 Examples:
   ./in_this_context.sh Debug -- bash
@@ -221,6 +222,39 @@ Examples:
   ./in_this_context.sh Debug -- bash -c 'echo "\$NewAge_Lane"'
 EOF
 }
+
+show_status() {
+    local surface lane artifact found=0
+    newage_log "Root: $NewAge"
+    if [[ -f "$NewAge/NewAgeRepo.lst" ]]; then
+        newage_log "Development workspace"
+        if [[ -e "$NewAge/.newage/seek-state.json" ]]; then
+            newage_log "Active seek session. Run newage_seek.sh status for revisions."
+        fi
+    elif [[ -f "$NewAge/PACKAGE-INFO.txt" ]]; then
+        newage_log "Collected package"
+    fi
+    newage_log "Host native lane for Release: Release/$(newage_resolve_platform_lane)"
+    newage_log "Native lanes containing files:"
+    for surface in bin lib; do
+        for lane in "$NewAge/$surface"/*/*/*/*; do
+            [[ -d "$lane" ]] || continue
+            artifact="$(find -L "$lane" -type f -print -quit)" || continue
+            [[ -n "$artifact" ]] || continue
+            printf '  %s\n' "${lane#"$NewAge/"}"
+            found=1
+        done
+    done
+    if (( found == 0 )); then printf '  (none)\n'; fi
+}
+
+case "${1:-}" in
+    -h|--help) usage; exit 0 ;;
+    status)
+        if (( $# != 1 )); then usage >&2; exit 2; fi
+        show_status
+        exit 0 ;;
+esac
 
 # Parse arguments before --
 LANE_ARGS=()

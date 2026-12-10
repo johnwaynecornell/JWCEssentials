@@ -33,6 +33,26 @@ fi
 echo "[newage_all_configure] Sorting repositories..."
 RECORDS=$("$DEP_SORT" "$REPO_LIST_FILE")
 
+# An older JWCEssentials configure.sh can replace the installed sync guards.
+# Keep the current entry points when configuring pinned source revisions.
+if [[ -f "$NewAge/.newage/seek-state.json" ]]; then
+    preserved_tools="$(mktemp -d "$NewAge/bin/.seek-configure.XXXXXXXX")"
+    restore_tools() {
+        local status=$? tool
+        for tool in newage_panic.sh newage_refresh.sh newage_all_configure.sh; do
+            if [[ -f "$preserved_tools/$tool" ]]; then
+                mv -f -- "$preserved_tools/$tool" "$NewAge/bin/$tool" || status=1
+            fi
+        done
+        rmdir -- "$preserved_tools" || status=1
+        exit "$status"
+    }
+    trap restore_tools EXIT
+    for tool in newage_panic.sh newage_refresh.sh newage_all_configure.sh; do
+        cp -p -- "$SCRIPT_DIR/$tool" "$preserved_tools/$tool"
+    done
+fi
+
 while IFS= read -r record || [ -n "$record" ]; do
     [ -z "$record" ] && continue
     
