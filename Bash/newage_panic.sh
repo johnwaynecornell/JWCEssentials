@@ -30,6 +30,21 @@ for arg in "$@"; do
 done
 
 : "${NewAge:?Enter a configured NewAge workspace first}"
+
+check_seek_session() {
+    local state="$NewAge/.newage/seek-state.json"
+    if [[ -e "$state" || -L "$state" ]]; then
+        cat >&2 <<'EOF'
+[NewAge] An active seek session was detected. Synchronization is blocked.
+  newage_seek.sh status    Inspect the pinned revisions
+  newage_seek.sh restore   Return to ordinary development
+  newage_refresh.sh        Update development branches after restoring
+EOF
+        exit 1
+    fi
+}
+
+check_seek_session
 source_tools="$NewAge/JWCEssentials/Bash"
 records=$("$source_tools/newage_dep_sort.sh") || fail "Dependency sorting failed"
 [[ -n "$records" ]] || fail "Workspace inventory is empty"
@@ -89,6 +104,7 @@ done
 heads=()
 targets=()
 for i in "${!repos[@]}"; do
+    check_seek_session
     repo=${repos[i]}
     remote=$(git -C "$repo" config --get "branch.${branches[i]}.remote") ||
         fail "Missing upstream remote: $repo"
@@ -115,6 +131,7 @@ for i in "${!repos[@]}"; do
 done
 
 for i in "${!repos[@]}"; do
+    check_seek_session
     repo=${repos[i]}
     printf '[sync] Updating %s [%s] against %s\n' "$repo" "${branches[i]}" "${upstreams[i]}"
     inspect "$repo"
