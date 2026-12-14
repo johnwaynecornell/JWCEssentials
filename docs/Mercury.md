@@ -4,6 +4,11 @@ Mercury is a C library for arbitrary-precision floating-point arithmetic. It sto
 
 The `.NET` binding (`Mercury.net`) wraps the C API in the `UltraNumber` class with operator overloading and thread-local stack management.
 
+From a configured NewAge workspace, use `newage_csproj apply MyApp.csproj Mercury`
+to reference UltraNumber.dll in a .NET 10 project. Build the native Mercury
+library too and keep its lane available at runtime. The manifest configures
+the managed reference only. See the [consumer guide](CSProj-Manifests.md).
+
 ---
 
 ## Number Representation

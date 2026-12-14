@@ -6,6 +6,32 @@ The author chooses that public contract. The commands never walk a provider
 project graph to generate it. The result in your project is ordinary MSBuild
 XML. No manifest reader runs when you build the consumer.
 
+## Try JWCEssentials alone
+
+After building the native and managed projects, try these commands in a
+.NET 10 console project. Replace MyApp.csproj with your project filename.
+
+~~~bash
+newage_csproj list --source --repo JWCEssentials
+newage_csproj show MethodPack Mercury AnsiEffectSniffer --recursive
+newage_csproj apply MyApp.csproj MethodPack Mercury AnsiEffectSniffer --dry-run
+newage_csproj apply MyApp.csproj MethodPack Mercury AnsiEffectSniffer
+~~~
+
+| Offering | What you get |
+| --- | --- |
+| JWCEssentials.net | Contexts and bindings for .NET 8 and 10. Select a framework for staged show when both are present. |
+| AnsiEffectSniffer | ANSI callbacks plus JWCEssentials.net. Effect lookup uses native JWCEssentials. |
+| Mercury | UltraNumber.dll. Arithmetic requires the native Mercury library. |
+| FluentCommandLine | Typed command grammar |
+| CLIExpander | Argument expansion and parameter sweeps |
+| JWCFarm | Streaming and metrics plus JWCEssentials.net |
+| MethodPack | FluentCommandLine, CLIExpander and JWCFarm together |
+
+The combined example adds six distinct assembly references. Run
+`bash Tools/NewAgeTesting/test_manifest_consumer.sh` from the JWCEssentials
+root in a configured workspace for a disposable consumer smoke test.
+
 ## First project
 
 Enter your workspace and build JWCEssentials managed tools with the .NET 10
@@ -173,6 +199,25 @@ project or removing a provider entirely leaves its old staging name outside
 the next project's responsibility. Remove those obsolete links explicitly.
 For calls without a matching project or source companion, the script checks
 the output directory. Windows file links require the usual symlink permissions.
+
+### Stage a bundle
+
+For a bundle without an assembly, put the manifest beside the solution
+and stage it once after a successful solution build. For example,
+[MethodPack](../Project/MethodPack/after.MethodPack.sln.targets) uses the
+following command from its solution directory in a NewAge shell.
+
+~~~bash
+NewAge_stage.sh MethodPack "$NewAge/DotNet/Libs/lib/Debug/net10.0" . --manifest-only
+~~~
+
+Use the updated staging helper before running this example. Older helpers
+ignore the fourth argument and may change same-named binary links.
+The manifest-only mode touches only the matching JSON link, even if the
+source file was removed. Choose each supported framework explicitly.
+The target belongs to the provider solution. Consumers do not import it.
+For build environments that skip solution targets, run the staging command
+in the provider build hook after the solution succeeds.
 
 ## Apply safely
 

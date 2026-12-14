@@ -11,8 +11,9 @@ In the broader platform layout, higher-level projects may clone or consume JWCEs
 
 After building the managed tools, run `newage_csproj list --all` to see
 staged libraries or `newage_csproj list --source` to discover offerings
-before building providers. Try `newage_csproj show CrystalOpenGL --recursive`
-and preview changes with `newage_csproj apply MyApp.csproj CrystalOpenGL --dry-run`.
+before building providers. Try `newage_csproj list --source --repo JWCEssentials`
+and `newage_csproj show MethodPack --recursive`. Preview a combined application
+with `newage_csproj apply MyApp.csproj MethodPack Mercury AnsiEffectSniffer --dry-run`.
 The [CSProj manifest guide](docs/CSProj-Manifests.md) covers independent use,
 authoring and portable collections.
 

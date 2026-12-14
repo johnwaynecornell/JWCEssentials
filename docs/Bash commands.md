@@ -139,6 +139,9 @@ For a matching project it also links the project-named `.cs_proj.json`
 from the project directory. Removing the companion and rebuilding clears
 the staged link.
 
+For an aggregate, use `NewAge_stage.sh NAME REFERENCE_DIR SOURCE_DIR --manifest-only`.
+Only NAME.cs_proj.json is staged or cleared. See the [solution example](CSProj-Manifests.md#stage-a-bundle).
+
 ### newage_csproj and csproj_apply_manifest
 
 The managed build forwards these compiled commands into bin. Run
