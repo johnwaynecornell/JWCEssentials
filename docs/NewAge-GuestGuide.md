@@ -91,6 +91,23 @@ To publish native outputs, install or copy the intended files into `$NewAge/bin/
 
 Keep the usual `dotnet build path/to/project.csproj -c Debug` and `dotnet test` workflow. To opt into coordinated builds, copy the native hook above to `Dev/build_managed.sh`, keep its flag handling, and use `newage_managed_build_directory .` for a root project or pass your project directory. Run `newage_build_managed.sh 'My Project' Debug` or `newage_all_build_coordinated.sh Debug`. The latter walks dependencies and uses each repository's coordinated hook or its available native and managed hooks, native first.
 
+Try `newage_csproj list --source` before building providers. After building,
+run `newage_csproj path` and `newage_csproj list --all` to see the actual
+staging directories and every DLL. Inspect and preview an offering before
+applying it.
+
+```bash
+newage_csproj show CrystalOpenGL --recursive
+newage_csproj apply CrystalOpenGL GuestManaged.csproj --dry-run
+newage_csproj apply CrystalOpenGL GuestManaged.csproj
+```
+
+To offer your own staged GuestManaged library, put
+`{"name":"GuestManaged","myReferences":["GuestManaged"]}` in
+`GuestManaged.cs_proj.json` beside the project. Include any other required
+consumer references. Follow the [staging example](CSProj-Manifests.md#publish-an-offering)
+and rebuild. No separate catalog registration is needed.
+
 Reference staged assemblies by configuration and target framework. For example, inside a project targeting the framework used to build `GuestManaged.dll`:
 
 ```xml

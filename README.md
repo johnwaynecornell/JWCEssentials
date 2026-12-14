@@ -7,6 +7,15 @@ The repository contains both native C/C++ components and .NET bindings/utilities
 
 In the broader platform layout, higher-level projects may clone or consume JWCEssentials as a foundational module. The repository is therefore intentionally structured around portable build outputs, explicit staging, and reusable shell tooling.
 
+## Find .NET libraries in NewAge
+
+After building the managed tools, run `newage_csproj list --all` to see
+staged libraries or `newage_csproj list --source` to discover offerings
+before building providers. Try `newage_csproj show CrystalOpenGL --recursive`
+and preview changes with `newage_csproj apply CrystalOpenGL MyApp.csproj --dry-run`.
+The [CSProj manifest guide](docs/CSProj-Manifests.md) covers independent use,
+authoring and portable collections.
+
 MethodPack: FluentCommandLine and JWCFarm
 ----------------------------------------
 

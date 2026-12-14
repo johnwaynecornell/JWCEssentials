@@ -184,9 +184,17 @@ $NewAge/DotNet/Libs/lib/$(Configuration)/$(TargetFramework)/
 ```
 This path is exposed as the MSBuild property `MyReferencePath`. Consuming projects set this property and use it in `<Reference>` `Include` attributes, so all managed library references resolve through a single workspace-relative path regardless of machine layout.
 
+### Discover and apply authored offerings
+
+Use `newage_csproj path` to locate each managed reference directory and
+`newage_csproj list --all` to see staged DLLs and offerings. Use
+`newage_csproj list --source --repo NewLib` for a checkout before building.
+[Manifest conventions and conflict policy](docs/CSProj-Manifests.md)
+describe how providers publish a consumer contract independently of their build.
+
 ### Wiring a Project to Consume NewAge References
 
-The recommended one-step command:
+For individual assembly names without an offering, use this command.
 ```bash
 csproj_add_my_references MyProject/MyProject.csproj Assembly1 [Assembly2 ...]
 ```
@@ -218,6 +226,8 @@ A managed library becomes consumable via `csproj_add_my_references` by adding `M
 
 | Tool | Usage | Purpose |
 |---|---|---|
+| `newage_csproj` | `path`, `list`, `show NAME`, `apply NAME App.csproj` | Discover and compose offerings. |
+| `csproj_apply_manifest` | `App.csproj File.cs_proj.json [--catalog DIR]` | Apply an explicit file. |
 | `csproj_add_my_references` | `[-u] file.csproj Asm1 [Asm2 ...]` | **Primary entry point.** Ensures `MyReferencePath` and adds named assembly references in one pass. |
 | `csproj_add_reference` | `[-u] file.csproj xml_reference` | Adds a single raw XML `<Reference>` element. |
 | `csproj_add_property` | `[-u] file.csproj xml_property` | Adds a single raw XML property to the second `<PropertyGroup>`. |

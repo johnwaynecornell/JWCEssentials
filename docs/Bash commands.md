@@ -135,6 +135,19 @@ newage_collect.sh [Options] SOURCE_NEWAGE PACKAGE_ROOT [Config...]
 
 A project-level helper typically called during post-build steps to stage managed artifacts into the workspace.
 
+For a matching project it also links the project-named `.cs_proj.json`
+from the project directory. Removing the companion and rebuilding clears
+the staged link.
+
+### newage_csproj and csproj_apply_manifest
+
+The managed build forwards these compiled commands into bin. Run
+`newage_csproj path`, `newage_csproj list --all` or
+`newage_csproj list --source` to start. Use
+`csproj_apply_manifest App.csproj Widget.cs_proj.json --dry-run` for a local
+file. See the [CSProj manifest guide](CSProj-Manifests.md) for switches,
+conflict handling and collection.
+
 ## Context Management
 
 ### newage_run_in_context.sh
