@@ -2,7 +2,7 @@
 
 Project="$1"
 MyReferencePath="$(cygpath "$2")"
-SourceDir="$3"
+SourceDir="$(cd "$3" && pwd)" || exit 1
 
 if [ ! -d "$MyReferencePath" ]; then
     mkdir -p "$MyReferencePath"
@@ -17,8 +17,12 @@ try_link() {
     echo _______________________________
 
     O="$MyReferencePath/$1"
-    pth="$SourceDir"
-    I="$(resolve_path.sh "$pth")/$1"
+    pth="${2:-$SourceDir}"
+    I="$pth/$1"
+    if [[ -d "$O" && ! -L "$O" ]]; then
+        echo "Cannot stage over directory: $O" >&2
+        exit 1
+    fi
 
     
     echo "O=$O"
@@ -36,13 +40,13 @@ try_link() {
 
     # Check if the output path already exists as a file or symbolic link and remove it if necessary
     if [ -f "$O" ] || [ -L "$O" ]; then
-        verbose.sh rm "$O"
+        verbose.sh rm "$O" || exit 1
     fi
 
     # Check if the input path exists and create a symbolic link
     if [ -f "$I" ]; then
 	echo input exists
-        verbose.sh create_symlink.sh "$I" "$O"
+        verbose.sh create_symlink.sh "$I" "$O" || exit 1
     fi
 
     echo _______________________________
@@ -53,6 +57,14 @@ try_link "$Project.exe"
 try_link "$Project.dll"
 try_link "$Project.pdb"
 try_link "$Project.deps.json"
+
+# Exec runs in the project directory. Use the authored file directly so
+# obsolete copies in bin cannot keep an offering alive after removal.
+if [[ -f "$Project.csproj" || -f "$Project.cs_proj.json" ]]; then
+    try_link "$Project.cs_proj.json" "$PWD"
+else
+    try_link "$Project.cs_proj.json"
+fi
 
 echo $Project staged
 
