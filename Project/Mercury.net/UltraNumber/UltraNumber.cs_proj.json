@@ -1,0 +1,7 @@
+{
+  "name": "Mercury",
+  "description": "Arbitrary-precision arithmetic via UltraNumber. Requires the native Mercury library.",
+  "myReferences": [
+    "UltraNumber"
+  ]
+}

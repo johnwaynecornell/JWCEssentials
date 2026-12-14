@@ -1,0 +1,7 @@
+{
+  "name": "FluentCommandLine",
+  "description": "Build typed command grammars from registered C# methods.",
+  "myReferences": [
+    "FluentCommandLine"
+  ]
+}

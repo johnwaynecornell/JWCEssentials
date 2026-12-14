@@ -1,0 +1,7 @@
+<Project>
+  <!-- The bundle belongs to the solution. Building one member only stages its own offering. -->
+  <Target Name="StageMethodPackManifest" AfterTargets="Build">
+    <Exec WorkingDirectory="$(MSBuildThisFileDirectory)"
+          Command="bash NewAge_stage.sh MethodPack '$(NewAge)/DotNet/Libs/lib/$(Configuration)/net10.0' . --manifest-only" />
+  </Target>
+</Project>

@@ -1,0 +1,10 @@
+{
+  "name": "JWCFarm",
+  "description": "Streaming, metrics and projections for data processing.",
+  "include": [
+    "JWCEssentials.net"
+  ],
+  "myReferences": [
+    "JWCFarm"
+  ]
+}

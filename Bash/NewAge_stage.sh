@@ -52,6 +52,12 @@ try_link() {
     echo _______________________________
 }
 
+# A solution can publish an aggregate without claiming any binary names.
+if [[ "${4:-}" == --manifest-only ]]; then
+    try_link "$Project.cs_proj.json"
+    exit $?
+fi
+
 try_link "$Project"
 try_link "$Project.exe"
 try_link "$Project.dll"

@@ -1,0 +1,9 @@
+{
+  "name": "MethodPack",
+  "description": "Typed commands, argument expansion and data processing.",
+  "include": [
+    "FluentCommandLine",
+    "CLIExpander",
+    "JWCFarm"
+  ]
+}
