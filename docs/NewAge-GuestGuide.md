@@ -98,8 +98,8 @@ applying it.
 
 ```bash
 newage_csproj show CrystalOpenGL --recursive
-newage_csproj apply CrystalOpenGL GuestManaged.csproj --dry-run
-newage_csproj apply CrystalOpenGL GuestManaged.csproj
+newage_csproj apply GuestManaged.csproj CrystalOpenGL --dry-run
+newage_csproj apply GuestManaged.csproj CrystalOpenGL
 ```
 
 To offer your own staged GuestManaged library, put

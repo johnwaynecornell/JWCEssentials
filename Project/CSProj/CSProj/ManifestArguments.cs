@@ -23,6 +23,12 @@ public sealed class ManifestArguments
 
     public void Apply(string project, Composition composition)
     {
+        if (Has("--recursive"))
+        {
+            foreach (var provider in composition.Providers)
+                Console.WriteLine($"{provider.Name}  {provider.File}");
+            Console.WriteLine($"{composition.Items.Count} distinct requirements.");
+        }
         var plan = new ManifestPlan(project, composition, Has("--update"));
         foreach (var action in plan.Actions) Console.WriteLine(action);
         if (!plan.Changed) Console.WriteLine("No changes.");

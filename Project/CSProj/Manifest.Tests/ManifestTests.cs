@@ -186,5 +186,37 @@ public sealed class ManifestTests : IDisposable
         Assert.Throws<InvalidDataException>(() => ManifestCatalog.Source(dir));
     }
 
+    [Fact]
+    public void MultipleRootsShareIncludesAndCommitOnce()
+    {
+        Write("Consumer.csproj", "<Project/>");
+        Offer("Core", staged:["Core"]);
+        Offer("Adapter", ["Core"], ["Adapter"]);
+        Offer("Renderer", ["Core"], ["Renderer"]);
+        var catalog = ManifestCatalog.DirectoryCatalog(dir);
+        var graph = catalog.Resolve([catalog.Find("Adapter"), catalog.Find("Renderer"), catalog.Find("Core")]);
+        Assert.Equal(3, graph.Providers.Count);
+        Assert.Equal(3, graph.Items.Count);
+        new ManifestPlan(Project, graph).Commit();
+        Assert.Contains("Core.dll", File.ReadAllText(Project));
+        var reverse = catalog.Resolve([catalog.Find("Renderer"), catalog.Find("Adapter")]);
+        Assert.Null(new ManifestPlan(Project, reverse).Commit());
+        Assert.Single(Directory.GetFiles(dir, "*.bak"));
+    }
+
+    [Fact]
+    public void ConflictAcrossRootsStopsBeforeAnyWriteEvenWithUpdate()
+    {
+        Write("Consumer.csproj", "<Project/>");
+        Offer("A", staged:["First"], packages:["<PackageReference Include='P' Version='1'/>"]);
+        Offer("B", packages:["<PackageReference Include='P' Version='2'/>"]);
+        var catalog = ManifestCatalog.DirectoryCatalog(dir);
+        var options = new ManifestArguments(["--update"], [], ["--update"]);
+        Assert.Throws<InvalidDataException>(() => options.Apply(Project,
+            catalog.Resolve([catalog.Find("A"), catalog.Find("B")])));
+        Assert.Equal("<Project/>", File.ReadAllText(Project));
+        Assert.Empty(Directory.GetFiles(dir, "*.bak"));
+    }
+
     public void Dispose() => Directory.Delete(dir,true);
 }

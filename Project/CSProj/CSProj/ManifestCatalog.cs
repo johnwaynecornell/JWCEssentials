@@ -82,8 +82,11 @@ public sealed class ManifestCatalog
         };
     }
 
-    public Composition Resolve(Offering root)
+    public Composition Resolve(Offering root) => Resolve([root]);
+
+    public Composition Resolve(IReadOnlyList<Offering> roots)
     {
+        if (roots.Count == 0) throw new ArgumentException("Specify at least one offering.");
         var providers = new List<Offering>();
         var done = new HashSet<string>(Paths);
         var stack = new List<Offering>();
@@ -123,7 +126,7 @@ public sealed class ManifestCatalog
             stack.RemoveAt(stack.Count - 1);
             done.Add(m.File);
         }
-        Visit(root);
+        foreach (var root in roots) Visit(root);
         return new(providers, items.Values.ToArray());
     }
 }

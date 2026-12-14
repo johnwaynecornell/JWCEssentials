@@ -226,8 +226,8 @@ A managed library becomes consumable via `csproj_add_my_references` by adding `M
 
 | Tool | Usage | Purpose |
 |---|---|---|
-| `newage_csproj` | `path`, `list`, `show NAME`, `apply NAME App.csproj` | Discover and compose offerings. |
-| `csproj_apply_manifest` | `App.csproj File.cs_proj.json [--catalog DIR]` | Apply an explicit file. |
+| `newage_csproj` | `path`, `list`, `show NAME...`, `apply App.csproj NAME...` | Discover and compose offerings. |
+| `csproj_apply_manifest` | `App.csproj File.cs_proj.json ... [--catalog DIR]` | Apply an explicit file. |
 | `csproj_add_my_references` | `[-u] file.csproj Asm1 [Asm2 ...]` | **Primary entry point.** Ensures `MyReferencePath` and adds named assembly references in one pass. |
 | `csproj_add_reference` | `[-u] file.csproj xml_reference` | Adds a single raw XML `<Reference>` element. |
 | `csproj_add_property` | `[-u] file.csproj xml_property` | Adds a single raw XML property to the second `<PropertyGroup>`. |

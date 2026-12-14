@@ -23,8 +23,8 @@ newage_csproj show CrystalOpenGL --recursive
 
 dotnet new console -n MyCrystalApp -f net10.0
 cd MyCrystalApp
-newage_csproj apply CrystalOpenGL MyCrystalApp.csproj --dry-run
-newage_csproj apply CrystalOpenGL MyCrystalApp.csproj
+newage_csproj apply MyCrystalApp.csproj CrystalOpenGL --dry-run
+newage_csproj apply MyCrystalApp.csproj CrystalOpenGL
 dotnet build
 ~~~
 
@@ -38,10 +38,34 @@ Console.WriteLine($"{format} {pixels} {type}");
 ~~~
 
 For a second project try `newage_csproj show NewLib_Crystal --recursive`
-and `newage_csproj apply NewLib_Crystal MyColorApp.csproj`. This brings in
+and `newage_csproj apply MyColorApp.csproj NewLib_Crystal`. This brings in
 the core NewLib offering, the CrystalSkia offering and the adapter assembly.
 Try `Console.WriteLine(NewLib_Skia.NewLib_SK.SKColorFromHex("#1234AB"));`.
 Native windowing and GL contexts still require their normal runtime setup.
+
+## Combine offerings in one edit
+
+Put the project first, followed by one or more offering names. The earlier
+preview used the reverse order. For example, in a .NET 10 console project
+with both providers built, try
+
+~~~bash
+newage_csproj show NewLib_Crystal CrystalOpenGL --recursive
+newage_csproj apply PilotRefsProj.csproj NewLib_Crystal CrystalOpenGL --recursive --dry-run
+newage_csproj apply PilotRefsProj.csproj NewLib_Crystal CrystalOpenGL
+~~~
+
+Apply always follows every authored include. Adding `--recursive` to apply
+prints the contributing files and distinct requirement count. Applying
+`NewLib_Crystal` alone already adds a direct reference to NewLib, so
+`Console.WriteLine(NewLib.Numeric.Clamp(1.5));` works without listing NewLib
+again. Recursion follows manifest includes only.
+
+The commands resolve all selected offerings together. Shared requirements
+are added once. A conflict anywhere stops the entire edit, even with
+`--update`. A changed project receives one backup. Standalone files compose
+the same way with `csproj_apply_manifest App.csproj A.cs_proj.json B.cs_proj.json`.
+Named includes still need `--catalog DIR`.
 
 ## Which catalog am I looking at?
 
@@ -56,7 +80,7 @@ Native windowing and GL contexts still require their normal runtime setup.
   supported. Nested links, hidden directories, nested Git roots and common
   output trees such as bin, obj, build, out and artifacts are skipped.
   Missing registered checkouts and dependency cycles are errors.
-  `--repo NewLib` filters source listings or selects a root offering.
+  `--repo NewLib` filters source listings or restricts all requested roots.
   Named includes still see the complete source catalog across repositories.
 * **Explicit directory** uses `--ref-dir DIR` for one flat staged catalog.
   It works without a workspace. It cannot be combined with source or
@@ -68,7 +92,7 @@ Native windowing and GL contexts still require their normal runtime setup.
   implicit source search is performed.
 
 Catalogs are built in memory. Fix malformed JSON in the selected catalog
-before using it. `show` prints the root file, description, direct includes
+before using it. `show` prints each root file, description, direct includes
 and declarations. `--recursive` resolves the graph, displays each provider
 and its origin once, and reports a distinct requirement count. Applying
 always resolves the entire graph.
@@ -77,7 +101,7 @@ Staged configuration defaults to `NewAge_Config` or Debug. Use
 `--config Release --framework net10.0` to select explicitly. Without a
 framework, path and list enumerate all choices. Apply first uses a single
 literal unconditional project target when available. Otherwise show and
-apply select only a unique matching offering across frameworks. Explicit
+apply require a single framework containing all requested names. Explicit
 selection does not retarget your project. For multiple targets verify the
 offering is valid for **every** target, since additions are unconditional.
 Use `dotnet build -c Release` for a Release staging surface.
