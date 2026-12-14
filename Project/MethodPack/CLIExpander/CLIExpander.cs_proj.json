@@ -1,0 +1,7 @@
+{
+  "name": "CLIExpander",
+  "description": "Expand arguments, templates and combinatorial parameter sweeps.",
+  "myReferences": [
+    "CLIExpander"
+  ]
+}

@@ -126,7 +126,7 @@ newage_collect.sh [Options] SOURCE_NEWAGE PACKAGE_ROOT [Config...]
     *   `--clone`: Dereference symlinks on copied surfaces, including managed project outputs.
     *   `--native-lane OS/ARCH/TOOLCHAIN`: Copy one exact native lane for each requested configuration. A missing or empty selected lane fails before copying.
     *   `--repo-includes`: Also collect the `include` directory from each repository.
-    *   `--bash`, `--script`, `-bash`, `-script`: Populate the package `bin` directory with scripts from `$SOURCE_NEWAGE/bin` (excluding `newage_` and `dev_` prefixed ones).
+    *   `--bash`, `--script`, `-bash`, `-script`: Populate the package `bin` directory with scripts from `$SOURCE_NEWAGE/bin` excluding `newage_` and `dev_` scripts. The compiled `newage_csproj` command wrappers are included.
     *   `--no-include`, `--no-native`, `--no-managed`, `--no-dotnet-libs`: Skip specific collection surfaces.
 
 `Config` selects the native directories. Managed project `bin` directories and the staged managed library surface are copied whole. Specify a fresh destination outside the source workspace for a release.
@@ -134,6 +134,22 @@ newage_collect.sh [Options] SOURCE_NEWAGE PACKAGE_ROOT [Config...]
 ### NewAge_stage.sh
 
 A project-level helper typically called during post-build steps to stage managed artifacts into the workspace.
+
+For a matching project it also links the project-named `.cs_proj.json`
+from the project directory. Removing the companion and rebuilding clears
+the staged link.
+
+For an aggregate, use `NewAge_stage.sh NAME REFERENCE_DIR SOURCE_DIR --manifest-only`.
+Only NAME.cs_proj.json is staged or cleared. See the [solution example](CSProj-Manifests.md#stage-a-bundle).
+
+### newage_csproj and csproj_apply_manifest
+
+The managed build forwards these compiled commands into bin. Run
+`newage_csproj path`, `newage_csproj list --all` or
+`newage_csproj list --source` to start. Use
+`csproj_apply_manifest App.csproj Widget.cs_proj.json --dry-run` for a local
+file. See the [CSProj manifest guide](CSProj-Manifests.md) for switches,
+conflict handling and collection.
 
 ## Context Management
 

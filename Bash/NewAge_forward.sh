@@ -17,8 +17,8 @@
 #   $DestinationDir/ProjectName.bat  — CMD/PowerShell wrapper (Windows .exe builds only)
 
 Project="$1"
-MyReferencePath="$(cygpath $2)"
-SourceDir="$(cygpath $3)"
+MyReferencePath="$(cygpath "$2")"
+SourceDir="$(cygpath "$3")"
 
 if [ ! -d "$MyReferencePath" ]; then
     mkdir -p "$MyReferencePath"

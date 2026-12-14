@@ -23,7 +23,7 @@ Options:
 
   --bash, --script, -bash, -script
       Populate the package bin directory with scripts from \$SOURCE_NEWAGE/bin
-      that do not start with 'newage_' or 'dev_'.
+      excluding newage_ and dev_ scripts, retaining compiled newage_csproj wrappers.
 
   --no-include
       Skip collecting the staged include surface (\$NewAge/include).
@@ -213,6 +213,7 @@ collect_bin_scripts() {
         [ -f "$item" ] || continue
         local name="${item##*/}"
         case "$name" in
+            newage_csproj|newage_csproj.bat) ;; # compiled managed command
             newage_*|dev_*) continue ;;
         esac
         scripts+=("$item")

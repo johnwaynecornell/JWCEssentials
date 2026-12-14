@@ -1,0 +1,7 @@
+{
+  "name": "JWCEssentials.net",
+  "description": "Shared .NET contexts, utilities and bindings. Native calls require JWCEssentials.",
+  "myReferences": [
+    "JWCEssentials.net"
+  ]
+}

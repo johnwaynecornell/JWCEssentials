@@ -2,6 +2,10 @@
   "version": 1,
   "tests": [
     {
+      "id": "Manifest.Tests",
+      "project": "Project/CSProj/Manifest.Tests/Manifest.Tests.csproj"
+    },
+    {
       "id": "AnsiEffectSniffer.Tests",
       "project": "Project/AnsiEffectSniffer/Tests/AnsiEffectSniffer.Tests/AnsiEffectSniffer.Tests.csproj"
     },

@@ -1,0 +1,10 @@
+{
+  "name": "AnsiEffectSniffer",
+  "description": "Decode ANSI text, colors and effects into callbacks. Requires native JWCEssentials.",
+  "include": [
+    "JWCEssentials.net"
+  ],
+  "myReferences": [
+    "AnsiEffectSniffer"
+  ]
+}

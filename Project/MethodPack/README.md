@@ -10,9 +10,26 @@ MethodPack is the group of .NET projects in JWCEssentials for building typed com
 4. For a working application, see [ClipFlow](https://github.com/johnwaynecornell/CrystalCatalystLibrary/tree/main/Project/ClipFlowPack), whose [module](https://github.com/johnwaynecornell/CrystalCatalystLibrary/blob/main/Project/ClipFlowPack/ClipFlow.Format/ClipFlow_Fluent.cs) defines typed clipboard commands, or [TruthInTheFlip](https://github.com/johnwaynecornell/TruthInTheFlip) for an analytical consumer.
 5. Read the [methodology](FluentDesignMethodology.md) and [JWCFarm architecture](JWCFarm.md) when you want to design your own vocabulary or processing pipeline.
 
+## Use the libraries in another .NET 10 project
+
+Build the MethodPack solution to stage the complete bundle. Choose just
+`FluentCommandLine`, `CLIExpander` or `JWCFarm` if you only need one library.
+
+```bash
+newage_csproj show MethodPack --recursive
+newage_csproj apply MyApp.csproj MethodPack --dry-run
+newage_csproj apply MyApp.csproj MethodPack
+```
+
+The [bundle](MethodPack.cs_proj.json) includes all three offerings.
+JWCFarm brings in JWCEssentials.net for StandardContext. CLIExpand is a
+separate command. The [solution target](after.MethodPack.sln.targets)
+stages only the JSON after a command-line solution build. Building a single
+library stages just its own offering. See the [authoring guide](../../docs/CSProj-Manifests.md).
+
 ## Build and workspace
 
-The projects target **.NET 10**. The current solution also expects a NewAge managed reference directory and Bash staging tools: FluentCommandLine source uses `JWCEssentials.Metadata`, JWCFarm references a staged `JWCEssentials.net.dll`, and both library projects run `NewAge_stage.sh` after building. A fresh clone does **not** currently have a verified one-command standalone `dotnet test Project/MethodPack/MethodPack.sln` path. NewAge is a workspace and staging convention, not a requirement of the fluent grammar itself; a consumer can arrange its own references and staging, but the checked-in project files do not yet provide that standalone recipe.
+The projects target **.NET 10**. The current solution also expects a NewAge managed reference directory and Bash staging tools: FluentCommandLine defines its own `JWCEssentials.Metadata` types, JWCFarm references a staged `JWCEssentials.net.dll`, and all three library projects run `NewAge_stage.sh` after building. A fresh clone does **not** currently have a verified one-command standalone `dotnet test Project/MethodPack/MethodPack.sln` path. NewAge is a workspace and staging convention, not a requirement of the fluent grammar itself; a consumer can arrange its own references and staging, but the checked-in project files do not yet provide that standalone recipe.
 
 For the supported integrated route, from the **JWCEssentials repository root** on a machine with Git, Bash, CMake, a C++17 compiler, and a .NET 10 SDK:
 
