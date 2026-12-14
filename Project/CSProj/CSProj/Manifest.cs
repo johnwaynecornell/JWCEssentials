@@ -94,10 +94,11 @@ public sealed record Requirement(XElement Element, string Origin)
         if (x.Name != kind || x.Attributes().Any(a => a.Name != "Include" && !Valid(a.Name)) ||
             x.Nodes().Any(n => n is not XElement m || !Valid(m.Name) || m.HasAttributes || m.HasElements) ||
             x.Elements().Any(m => x.Attribute(m.Name) != null || x.Elements(m.Name).Count() > 1) ||
-            x.ToString().Contains("$(["))
+            x.Attributes().Select(a => a.Value).Concat(x.Elements().Select(e => e.Value))
+                .Any(v => v.Replace("$(MyReferencePath)", "").Contains("$(") || v.Contains("@(") || v.Contains("%(")))
             throw new InvalidDataException($"Unsupported {kind} declaration: {xml}");
         var include = (string?)x.Attribute("Include") ?? "";
-        if (include.IndexOfAny([';','*','?','%','@']) >= 0 || include.Contains("$(") && !include.StartsWith("$(MyReferencePath)"))
+        if (string.IsNullOrWhiteSpace(include) || include.IndexOfAny([';','*','?','%','@']) >= 0 || include.Contains("$(") && !include.StartsWith("$(MyReferencePath)"))
             throw new InvalidDataException($"Expected a single literal reference: {include}");
         Offering.Literal(Identity(x));
         return x;
@@ -120,7 +121,9 @@ public sealed record Requirement(XElement Element, string Origin)
             }
             include = include.Replace('\\','/');
         }
-        return JsonSerializer.Serialize(new { include = include.ToUpperInvariant(),
+        // Literal paths may differ only by case on a case-sensitive filesystem.
+        if (!include.Contains('/') || OperatingSystem.IsWindows()) include = include.ToUpperInvariant();
+        return JsonSerializer.Serialize(new { include,
             metadata = metadata.OrderBy(m => m.LocalName, StringComparer.Ordinal)
                 .Select(m => new { m.LocalName, m.Value }) });
     }

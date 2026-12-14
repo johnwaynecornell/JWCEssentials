@@ -140,5 +140,51 @@ public sealed class ManifestTests : IDisposable
         Assert.Single(catalog.Resolve(catalog.Find("App","Guest")).Items);
     }
 
+    [Fact]
+    public void PackageOnlyBundleCannotApplyToItsProvider()
+    {
+        Write("Consumer.csproj","<Project/>");
+        Offer("Consumer", packages:["<PackageReference Include='Lib' Version='1'/>"]);
+        Assert.Throws<InvalidDataException>(() => new ManifestPlan(Project, Resolve("Consumer")));
+    }
+
+    [Fact]
+    public void SimpleAssemblyPathUpdateIsExplicit()
+    {
+        Write("Consumer.csproj","<Project><ItemGroup><Reference Include='old/Lib.dll'/></ItemGroup></Project>");
+        Offer("A", staged:["Lib"]);
+        Assert.Throws<InvalidDataException>(() => new ManifestPlan(Project,Resolve("A")));
+        new ManifestPlan(Project,Resolve("A"),true).Commit();
+        Assert.Contains(@"$(MyReferencePath)\Lib.dll",File.ReadAllText(Project));
+        Assert.False(new ManifestPlan(Project,Resolve("A")).Changed);
+    }
+
+    [Fact]
+    public void PreserveUnrelatedConditionalGroupAndComments()
+    {
+        Write("Consumer.csproj","<Project><ItemGroup Condition='false'><!--local--><Reference Include='Other'/></ItemGroup></Project>");
+        Offer("A", staged:["Lib"]);
+        new ManifestPlan(Project,Resolve("A")).Commit();
+        var text = File.ReadAllText(Project);
+        Assert.Contains("<!--local-->", text);
+        Assert.True(text.IndexOf("</ItemGroup>",StringComparison.Ordinal) < text.IndexOf("Lib.dll",StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void FrameworkInferenceRequiresOneUnconditionalTarget()
+    {
+        Write("Consumer.csproj","<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
+        Assert.Equal("net10.0",ManifestPlan.Framework(Project));
+        Write("Consumer.csproj","<Project><PropertyGroup><TargetFrameworks>net8.0;net10.0</TargetFrameworks></PropertyGroup></Project>");
+        Assert.Null(ManifestPlan.Framework(Project));
+    }
+
+    [Fact]
+    public void RepositoryPathsCannotEscapeInventory()
+    {
+        Write("NewAgeRepo.lst","../outside");
+        Assert.Throws<InvalidDataException>(() => ManifestCatalog.Source(dir));
+    }
+
     public void Dispose() => Directory.Delete(dir,true);
 }

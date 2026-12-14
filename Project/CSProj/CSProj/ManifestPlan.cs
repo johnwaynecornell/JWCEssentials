@@ -54,10 +54,18 @@ public sealed class ManifestPlan
             var spec = (string?)x.Attribute("Update") ?? (string?)x.Attribute("Remove") ?? "";
             return x.Name.LocalName == "PackageReference" ? spec : Requirement.AssemblyId(spec);
         }
+        if (include.IndexOfAny([';', '*', '?']) >= 0)
+            throw new InvalidDataException($"Review compound reference manually: {include}");
         if (x.Name.LocalName != "ProjectReference") return Requirement.Identity(x);
         var file = Path.GetFullPath(include.Replace('\\','/'), Path.GetDirectoryName(path)!);
         return File.Exists(file) ? Assembly(Read(File.ReadAllBytes(file)).Root!, file)
             : Path.GetFileNameWithoutExtension(file);
+    }
+
+    static bool IsProvider(string file, string project)
+    {
+        var source = File.ResolveLinkTarget(file, true)?.FullName ?? file;
+        return Offering.IsFile(source) && Names.Equals(source[..^Offering.Suffix.Length] + ".csproj", project);
     }
 
     public ManifestPlan(string project, Composition composition, bool update = false)
@@ -68,7 +76,13 @@ public sealed class ManifestPlan
         original = File.ReadAllBytes(path);
         doc = Read(original);
         root = doc.Root!;
+        if (doc.Declaration?.Encoding is string encoding && !Names.Equals(encoding,"utf-8") ||
+            original.AsSpan().StartsWith(Encoding.Unicode.Preamble) ||
+            original.AsSpan().StartsWith(Encoding.BigEndianUnicode.Preamble))
+            throw new InvalidDataException("Only UTF-8 project edits are supported.");
         var owner = Assembly(root, path);
+        if (composition.Providers.Any(m => IsProvider(m.File, path)))
+            throw new InvalidDataException("Cannot apply an offering to its own provider.");
         var existing = root.Descendants().Where(x => x.Parent?.Name == Ns + "ItemGroup" &&
             x.Name.LocalName is "Reference" or "ProjectReference" or "PackageReference")
             .Select(x => (Node: x, Id: ExistingId(x))).ToArray();
@@ -158,7 +172,10 @@ public sealed class ManifestPlan
         var paths = root.Descendants().Where(x => Names.Equals(x.Name.LocalName, "MyReferencePath")).ToArray();
         if (paths.Length == 0)
         {
-            AppendGroup(new XElement(Ns + "PropertyGroup", "\n    ", new XElement(Ns + "MyReferencePath", ReferencePath), "\n  "));
+            var group = new XElement(Ns + "PropertyGroup", "\n    ", new XElement(Ns + "MyReferencePath", ReferencePath), "\n  ");
+            var firstUse = root.Elements().FirstOrDefault(x => x.ToString().Contains("$(MyReferencePath)", StringComparison.OrdinalIgnoreCase));
+            if (firstUse == null) AppendGroup(group);
+            else firstUse.AddBeforeSelf(group, "\n  ");
             Change($"add MyReferencePath = {ReferencePath}");
         }
         else if (paths.Length != 1 || !Simple(paths[0], root) || paths[0].Value.Replace('/','\\').TrimEnd('\\') != ReferencePath)

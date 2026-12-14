@@ -18,7 +18,5 @@
     </PackageReference>
   </ItemGroup>
 
-
-
   <ItemGroup><ProjectReference Include="../CSProj/CSProj.csproj" /></ItemGroup>
 </Project>

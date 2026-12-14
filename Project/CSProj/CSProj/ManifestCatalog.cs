@@ -19,8 +19,11 @@ public sealed class ManifestCatalog
     {
         var catalog = new ManifestCatalog();
         foreach (var file in Directory.EnumerateFiles(dir).Where(Offering.IsFile))
-            if (new FileInfo(file).LinkTarget == null || File.ResolveLinkTarget(file, true)?.Exists == true)
-                catalog.Add(file);
+        {
+            if (new FileInfo(file).LinkTarget != null && File.ResolveLinkTarget(file, true)?.Exists != true)
+                continue;
+            catalog.Add(file);
+        }
         return catalog;
     }
 
@@ -28,6 +31,7 @@ public sealed class ManifestCatalog
     {
         var result = new ManifestCatalog();
         var seen = new HashSet<string>(Paths);
+        var visiting = new HashSet<string>(Paths);
         var excluded = new HashSet<string>(["bin","obj","out","build","artifacts","node_modules","packages"], Names);
 
         void Scan(string dir, string repo)
@@ -52,12 +56,15 @@ public sealed class ManifestCatalog
                 if (repo.StartsWith('#') || line.Trim() == "") continue;
                 if (repo.Contains('\\') || repo.Contains(':') || repo.Split('/').Any(s => s is "" or "." or ".."))
                     throw new InvalidDataException($"Invalid repository '{repo}' in {list}");
-                if (!seen.Add(repo)) continue;
+                if (seen.Contains(repo)) continue;
+                if (!visiting.Add(repo)) throw new InvalidDataException($"Repository dependency cycle at {repo}");
                 var root = Path.Combine(workspace, repo);
                 if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"Missing checkout {root}");
                 var deps = Path.Combine(root, "Dev", "NewAgeDeps.lst");
                 if (File.Exists(deps)) Visit(deps);
                 Scan(root, repo);
+                visiting.Remove(repo);
+                seen.Add(repo);
             }
         }
         Visit(Path.Combine(workspace, "NewAgeRepo.lst"));

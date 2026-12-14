@@ -44,9 +44,15 @@ try
     {
         if (dir != null) return [Path.GetFullPath(dir)];
         var config = options["--config"] ?? Environment.GetEnvironmentVariable("NewAge_Config") ?? "Debug";
-        var parent = Path.Combine(Workspace(),"DotNet","Libs","lib", config);
+        static string Segment(string value)
+        {
+            if (value is "." or ".." || string.IsNullOrWhiteSpace(value) || value.IndexOfAny(['/', '\\', ':']) >= 0)
+                throw new ArgumentException($"Invalid configuration or framework '{value}'. Use --ref-dir for a path.");
+            return value;
+        }
+        var parent = Path.Combine(Workspace(),"DotNet","Libs","lib", Segment(config));
         var framework = options["--framework"] ?? (cmd == "apply" ? ManifestPlan.Framework(words[1]) : null);
-        if (framework != null) return [Path.Combine(parent, framework)];
+        if (framework != null) return [Path.Combine(parent, Segment(framework))];
         var paths = Directory.Exists(parent) ? Directory.GetDirectories(parent).Order().ToArray() : [];
         if (paths.Length == 0) throw new DirectoryNotFoundException($"No staged frameworks under {parent}. Build providers or use list --source.");
         return paths;
@@ -57,7 +63,7 @@ try
         if (cmd == "list")
         {
             var entries = catalog.Entries.Where(m => repo == null || string.Equals(repo,m.Repo,StringComparison.OrdinalIgnoreCase)).ToList();
-            if (entries.Count == 0) Console.WriteLine($"No offerings found {repo}.");
+            if (entries.Count == 0) Console.WriteLine(repo == null ? "No offerings found." : $"No offerings found for {repo}.");
             foreach (var m in entries) Console.WriteLine($"{m.Name}  {m.Repo}  {m.Description}");
             return;
         }
