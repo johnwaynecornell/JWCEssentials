@@ -1,0 +1,144 @@
+using System.Text.Json;
+using VSXml;
+using Xunit;
+
+namespace Manifest.Tests;
+
+public sealed class ManifestTests : IDisposable
+{
+    readonly string dir = Directory.CreateTempSubdirectory("manifest tests ").FullName;
+    string Project => Path.Combine(dir, "Consumer.csproj");
+    string Write(string name, string text)
+    {
+        var file = Path.Combine(dir, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, text);
+        return file;
+    }
+
+    string Offer(string name, string[]? include = null, string[]? staged = null,
+        string[]? references = null, string[]? packages = null) =>
+        Write(name + Offering.Suffix, JsonSerializer.Serialize(new
+        {
+            name = Path.GetFileName(name), include = include ?? [], myReferences = staged ?? [],
+            references = references ?? [], packageReferences = packages ?? []
+        }));
+
+    Composition Resolve(string name) => ManifestCatalog.DirectoryCatalog(dir).Resolve(Offering.Read(Path.Combine(dir,name+Offering.Suffix)));
+
+    [Fact]
+    public void DiamondAndRelativeIncludesDeduplicate()
+    {
+        Offer("Base", staged:["A"]);
+        Offer("One", ["Base"]);
+        Offer("sub/Two", ["../Base.cs_proj.json"], references:[@"<Reference Include='A'><HintPath>$(MyReferencePath)/A.dll</HintPath></Reference>"]);
+        Offer("Bundle", ["one", "sub/Two.cs_proj.json"]);
+        var result = Resolve("Bundle");
+        Assert.Equal(4, result.Providers.Count);
+        Assert.Single(result.Items);
+    }
+
+    [Fact]
+    public void IncludesRequireUniqueAcyclicResolution()
+    {
+        Offer("A", ["B"]);
+        Assert.Contains("Missing", Assert.Throws<InvalidDataException>(() => Resolve("A")).Message);
+        Offer("B", ["A"]);
+        Assert.Contains("Cycle", Assert.Throws<InvalidDataException>(() => Resolve("A")).Message);
+        Write("second.cs_proj.json", """{"name":"b"}""");
+        Assert.Contains("Ambiguous", Assert.Throws<InvalidDataException>(() => Resolve("A")).Message);
+    }
+
+    [Theory]
+    [InlineData("""{"name":"A","name":"B"}""")]
+    [InlineData("""{"name":"A","typo":[]}""")]
+    [InlineData("""{"name":"A","myReferences":["../A"]}""")]
+    [InlineData("""{"name":"A","references":["<Import Project='bad'/>"]}""")]
+    [InlineData("""{"name":"A","references":["<Reference Include='A'><Target/></Reference>"]}""")]
+    [InlineData("""{"name":"A","references":["<Reference Include='A;B'/>"]}""")]
+    [InlineData("""{"name":"A","packageReferences":[null]}""")]
+    public void RejectsInvalidData(string json) =>
+        Assert.Throws<InvalidDataException>(() => Offering.Read(Write("invalid.json",json)));
+
+    [Fact]
+    public void ConflictInsideGraphCannotBeUpdated()
+    {
+        Offer("A", packages:["<PackageReference Include='P' Version='1'/>"]);
+        Offer("B", ["A"], packages:["<PackageReference Include='p' Version='2'/>"]);
+        Assert.Contains("Conflicting",Assert.Throws<InvalidDataException>(() => Resolve("B")).Message);
+    }
+
+    [Theory]
+    [InlineData("<ItemGroup Condition=\"'$(OS)'=='Unix'\"><Reference Include='Lib'/></ItemGroup>")]
+    [InlineData("<ItemGroup><Reference Include='Lib' Condition='true'/></ItemGroup>")]
+    [InlineData("<ItemGroup><Reference Include='Lib'><Private>false</Private></Reference></ItemGroup>")]
+    [InlineData("<PropertyGroup><AssemblyName>Lib</AssemblyName></PropertyGroup>")]
+    [InlineData("<PropertyGroup><MyReferencePath>custom</MyReferencePath></PropertyGroup>")]
+    public void RejectsUnsafeChangesEvenWithUpdate(string xml)
+    {
+        var original = $"<Project>{xml}</Project>";
+        Write("Consumer.csproj", original);
+        Offer("B", staged:["Lib"]);
+        Offer("A", ["B"], ["Another"]);
+        Assert.Throws<InvalidDataException>(() => new ManifestPlan(Project, Resolve("A"), true));
+        Assert.Equal(original,File.ReadAllText(Project));
+        Assert.Empty(Directory.GetFiles(dir,"*.bak"));
+    }
+
+    [Fact]
+    public void KeepsProjectReferenceByActualAssemblyName()
+    {
+        Write("Other.csproj","<Project><PropertyGroup><AssemblyName>Lib</AssemblyName></PropertyGroup></Project>");
+        Write("Consumer.csproj","<Project><ItemGroup><ProjectReference Include='Other.csproj'/></ItemGroup></Project>");
+        Offer("A", staged:["Lib"]);
+        Assert.False(new ManifestPlan(Project, Resolve("A"), true).Changed);
+    }
+
+    [Fact]
+    public void PlanThenCommitOnceAndPreserveCommentsNamespaceAndMetadata()
+    {
+        const string original = "<Project xmlns='http://schemas.microsoft.com/developer/msbuild/2003'>\r\n<!--keep--><ItemGroup><PackageReference Include='P'><Version>1</Version></PackageReference></ItemGroup></Project>";
+        Write("Consumer.csproj",original);
+        Offer("A", staged:["Lib"], packages:["<PackageReference Version='2' Include='P'/>"]);
+        var graph = Resolve("A");
+        Assert.Throws<InvalidDataException>(() => new ManifestPlan(Project, graph));
+        var plan = new ManifestPlan(Project, graph,true);
+        Assert.Equal(original, File.ReadAllText(Project));
+        Assert.Empty(Directory.GetFiles(dir,"*.bak"));
+        Assert.Equal(original, File.ReadAllText(plan.Commit()!));
+        var text = File.ReadAllText(Project);
+        Assert.Contains("\r\n<!--keep-->",text);
+        Assert.Contains("<Version>2</Version>",text);
+        Assert.DoesNotContain("xmlns=\"\"",text);
+        Assert.Null(new ManifestPlan(Project,graph).Commit());
+        Assert.Single(Directory.GetFiles(dir,"*.bak"));
+    }
+
+    [Fact]
+    public void DetectsConcurrentEdit()
+    {
+        Write("Consumer.csproj","<Project/>");
+        Offer("A", staged:["Lib"]);
+        var plan = new ManifestPlan(Project,Resolve("A"));
+        Write("Consumer.csproj","<Project><!--edited--></Project>");
+        Assert.Throws<IOException>(() => plan.Commit());
+        Assert.Empty(Directory.GetFiles(dir,"*.bak"));
+    }
+
+    [Fact]
+    public void SourceFollowsInventoryAndSkipsGeneratedTrees()
+    {
+        Write("NewAgeRepo.lst","# comment\r\nGuest|url|main\r\n");
+        Write("Guest/Dev/NewAgeDeps.lst","Libs/Base|url");
+        Offer("Guest/App",["B"]);
+        Offer("Libs/Base/B",staged:["Widget"]);
+        Offer("Guest/bin/B");
+        Offer("Guest/obj/B");
+        Offer("Unrelated/B");
+        var catalog = ManifestCatalog.Source(dir);
+        Assert.Equal(2,catalog.Entries.Count());
+        Assert.Single(catalog.Resolve(catalog.Find("App","Guest")).Items);
+    }
+
+    public void Dispose() => Directory.Delete(dir,true);
+}

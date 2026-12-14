@@ -3,6 +3,9 @@
   <Project Path="csproj_add_my_references/csproj_add_my_references.csproj" />
   <Project Path="csproj_add_property/csproj_add_property.csproj" />
   <Project Path="csproj_add_reference/csproj_add_reference.csproj" />
+  <Project Path="csproj_apply_manifest/csproj_apply_manifest.csproj" />
   <Project Path="csproj_list_references/csproj_list_references.csproj" />
+  <Project Path="Manifest.Tests/Manifest.Tests.csproj" />
+  <Project Path="newage_csproj/newage_csproj.csproj" />
   <Project Path="test_target/test_target.csproj" />
 </Solution>
