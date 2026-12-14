@@ -6,6 +6,21 @@ The author chooses that public contract. The commands never walk a provider
 project graph to generate it. The result in your project is ordinary MSBuild
 XML. No manifest reader runs when you build the consumer.
 
+## Command reference
+
+~~~text
+newage_csproj path
+newage_csproj list [--all]
+newage_csproj show NAME [NAME ...] [--recursive]
+newage_csproj apply App.csproj NAME [NAME ...] [--recursive] [--dry-run] [-u|--update]
+csproj_apply_manifest App.csproj FILE [FILE ...] [--catalog DIR] [--recursive] [--dry-run] [-u|--update]
+~~~
+
+For staged commands add `--config CONFIG` and/or `--framework TFM`, or
+select one directory with `--ref-dir DIR`. For source discovery add
+`--source` and optionally `--repo REPO` to list, show or apply.
+`--all` is for staged lists only. Run either command without arguments for help.
+
 ## Try JWCEssentials alone
 
 After building the native and managed projects, try these commands in a
@@ -71,9 +86,8 @@ Native windowing and GL contexts still require their normal runtime setup.
 
 ## Combine offerings in one edit
 
-Put the project first, followed by one or more offering names. The earlier
-preview used the reverse order. For example, in a .NET 10 console project
-with both providers built, try
+Put the project first, followed by one or more offering names. In a .NET 10
+console project with both providers built, try
 
 ~~~bash
 newage_csproj show NewLib_Crystal CrystalOpenGL --recursive

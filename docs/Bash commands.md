@@ -126,7 +126,7 @@ newage_collect.sh [Options] SOURCE_NEWAGE PACKAGE_ROOT [Config...]
     *   `--clone`: Dereference symlinks on copied surfaces, including managed project outputs.
     *   `--native-lane OS/ARCH/TOOLCHAIN`: Copy one exact native lane for each requested configuration. A missing or empty selected lane fails before copying.
     *   `--repo-includes`: Also collect the `include` directory from each repository.
-    *   `--bash`, `--script`, `-bash`, `-script`: Populate the package `bin` directory with scripts from `$SOURCE_NEWAGE/bin` (excluding `newage_` and `dev_` prefixed ones).
+    *   `--bash`, `--script`, `-bash`, `-script`: Populate the package `bin` directory with scripts from `$SOURCE_NEWAGE/bin` excluding `newage_` and `dev_` scripts. The compiled `newage_csproj` command wrappers are included.
     *   `--no-include`, `--no-native`, `--no-managed`, `--no-dotnet-libs`: Skip specific collection surfaces.
 
 `Config` selects the native directories. Managed project `bin` directories and the staged managed library surface are copied whole. Specify a fresh destination outside the source workspace for a release.

@@ -8,7 +8,7 @@ This document serves as an orientation guide for AI assistants and maintainers o
 
 1. **C++ utility library** (`libJWCEssentials.so` / `.dll`) providing hashing, random generation, thread-local storage (TLS), terminal effect codes, UTF-8 string handling, command-line escaping, and path utilities — with managed .NET wrappers for all major subsystems.
 2. **NewAge workspace Bash tooling** — the canonical source for scripts that are copied to `$NewAge/bin`, and the `configure.sh` that establishes the collective workspace layout.
-3. **CSProj managed reference tooling** — a suite of .NET CLI tools for manipulating `.csproj` files, with `csproj_add_my_references` as the primary entry point for wiring downstream projects to consume managed assemblies from the NewAge reference path.
+3. **CSProj managed reference tooling** — a suite of .NET CLI tools for manipulating `.csproj` files, with `newage_csproj` for authored offerings and `csproj_add_my_references` for individual staged assemblies.
 
 - **Primary Languages**: C++, Bash, C#/.NET 10.0
 - **Target Platforms**: Windows and Linux
@@ -228,7 +228,7 @@ A managed library becomes consumable via `csproj_add_my_references` by adding `M
 |---|---|---|
 | `newage_csproj` | `path`, `list`, `show NAME...`, `apply App.csproj NAME...` | Discover and compose offerings. |
 | `csproj_apply_manifest` | `App.csproj File.cs_proj.json ... [--catalog DIR]` | Apply an explicit file. |
-| `csproj_add_my_references` | `[-u] file.csproj Asm1 [Asm2 ...]` | **Primary entry point.** Ensures `MyReferencePath` and adds named assembly references in one pass. |
+| `csproj_add_my_references` | `[-u] file.csproj Asm1 [Asm2 ...]` | Ensures `MyReferencePath` and adds named assembly references in one pass. |
 | `csproj_add_reference` | `[-u] file.csproj xml_reference` | Adds a single raw XML `<Reference>` element. |
 | `csproj_add_property` | `[-u] file.csproj xml_property` | Adds a single raw XML property to the second `<PropertyGroup>`. |
 | `csproj_list_references` | `file.csproj` | Lists all `<Reference>` and staged `<ProjectReference>` assembly names. |
