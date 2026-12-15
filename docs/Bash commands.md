@@ -153,6 +153,7 @@ conflict handling and collection.
 
 Use `newage_csproj list --native` for direct or inherited native requirements.
 Run `newage_csproj natives` to list declared files across offerings.
+Use `newage_csproj inspect DIR --bare` for all files relative to DIR.
 Use `newage_csproj check --all --bare` for workspace-relative paths of
 found files. Check the exit code for incomplete results.
 Try `newage_csproj natives NAME... --all-platforms`,

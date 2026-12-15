@@ -44,11 +44,8 @@ public sealed record DependencyInfo(string File, string Target, string? Framewor
 public sealed record ApplicationInspection(string DirectoryPath, ObservedFile[] Files, DependencyInfo? Dependencies,
     string[] Warnings)
 {
-    public static ApplicationInspection Scan(string directory, string? deps = null)
+    static IEnumerable<FileSystemInfo> Walk(string root)
     {
-        var root = Path.GetFullPath(directory);
-        var files = new List<ObservedFile>();
-        var warnings = new List<string>();
         // Copy-local outputs can be links to staged assemblies. Follow file
         // links for metadata, but never descend through a directory link.
         var pending = new Stack<DirectoryInfo>();
@@ -62,20 +59,39 @@ public sealed record ApplicationInspection(string DirectoryPath, ObservedFile[] 
                     if (!child.Attributes.HasFlag(FileAttributes.ReparsePoint)) pending.Push(child);
                     continue;
                 }
-                var path = entry.FullName;
-                string relative = Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/');
-                if (entry.LinkTarget != null && entry.ResolveLinkTarget(true)?.Exists != true)
-                {
-                    warnings.Add($"Broken file link: {relative}");
-                    files.Add(new(relative, "brokenLink"));
-                    continue;
-                }
-                try { files.Add(Identify(path, relative)); }
-                catch (BadImageFormatException)
-                {
-                    warnings.Add($"Invalid PE image: {relative}");
-                    files.Add(new(relative, "invalid"));
-                }
+                yield return entry;
+            }
+        }
+    }
+
+    static string Relative(string root, FileSystemInfo file) =>
+        Path.GetRelativePath(root, file.FullName).Replace(Path.DirectorySeparatorChar, '/');
+
+    public static string[] ListPaths(string directory)
+    {
+        var root = Path.GetFullPath(directory);
+        return Walk(root).Select(file => Relative(root, file)).Order(StringComparer.Ordinal).ToArray();
+    }
+
+    public static ApplicationInspection Scan(string directory, string? deps = null)
+    {
+        var root = Path.GetFullPath(directory);
+        var files = new List<ObservedFile>();
+        var warnings = new List<string>();
+        foreach (var entry in Walk(root))
+        {
+            var relative = Relative(root, entry);
+            if (entry.LinkTarget != null && entry.ResolveLinkTarget(true)?.Exists != true)
+            {
+                warnings.Add($"Broken file link: {relative}");
+                files.Add(new(relative, "brokenLink"));
+                continue;
+            }
+            try { files.Add(Identify(entry.FullName, relative)); }
+            catch (BadImageFormatException)
+            {
+                warnings.Add($"Invalid PE image: {relative}");
+                files.Add(new(relative, "invalid"));
             }
         }
         files.Sort((x, y) => StringComparer.Ordinal.Compare(x.Path, y.Path));

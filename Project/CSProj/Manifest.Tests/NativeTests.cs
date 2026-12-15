@@ -248,4 +248,19 @@ public sealed class NativeTests : IDisposable
         Assert.Equal("libWidget.so\ntools/shared\n",
             await Query(0, "natives", "Widget", "--platform", "Linux", "--bare", "--ref-dir", dir));
     }
+
+    [Fact]
+    public async Task BareInspectionListsAllRelativeFilesWithoutCatalogOrMetadataSelection()
+    {
+        var app = Directory.CreateDirectory(Path.Combine(dir, "guest app")).FullName;
+        Write("guest app/B.deps.json", "{}");
+        Write("guest app/A.deps.json", "{}");
+        Write("guest app/runtimes/linux/native/helper tool", "");
+        Write("guest app/settings.json", "{}");
+        File.Copy(typeof(Offering).Assembly.Location, Path.Combine(app, "Guest.dll"));
+        const string expected = "A.deps.json\nB.deps.json\nGuest.dll\nruntimes/linux/native/helper tool\nsettings.json\n";
+        Assert.Equal(expected, await Query(0, "inspect", app, "--bare"));
+        Assert.Equal(expected, await Query(0, "inspect", app, "--bare", "--recursive"));
+        Assert.Empty(await Query(2, "inspect", app, "--bare", "--json"));
+    }
 }

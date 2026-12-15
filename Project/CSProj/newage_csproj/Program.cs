@@ -18,6 +18,7 @@ if (args.Length == 0 || args.Any(a => a is "help" or "-h" or "--help"))
         With no names, natives lists all declared files. check --all verifies that inventory.
         natives --bare prints distinct filenames including any companion subdirectories.
         Try natives --all-platforms --bare. Use --json for platform, surface and origins.
+        inspect DIRECTORY --bare lists every observed file relative to DIRECTORY.
         check --bare lists found files relative to the workspace.
         natives/check accept --app DIRECTORY instead of names. Includes resolve by default.
         All three accept --json. Select metadata with --deps App.deps.json in shared outputs.
@@ -48,7 +49,7 @@ try
         flags.Add("--json");
         values.Add("--deps");
         if (cmd != "inspect") values.Add("--app");
-        if (cmd != "inspect") flags.Add("--bare");
+        flags.Add("--bare");
         if (cmd == "check")
         {
             values.Add("--lane");
@@ -93,6 +94,15 @@ try
         || options.Has("--bare") && options.Has("--json")
         || options.Has("--platform") && options.Has("--all-platforms"))
         throw new ArgumentException("Invalid arguments or discovery combination. See newage_csproj --help.");
+
+    if (cmd == "inspect" && options.Has("--bare"))
+    {
+        var paths = ApplicationInspection.ListPaths(words[0]);
+        if (paths.Any(path => path.IndexOfAny(['\r', '\n']) >= 0))
+            throw new InvalidDataException("A filename contains a line break. Use inspect --json instead.");
+        foreach (var path in paths) Console.Write(path + "\n");
+        return 0;
+    }
 
     var app = appPath == null ? null : ApplicationInspection.Scan(appPath, options["--deps"]);
     var names = app != null ? Array.Empty<string>() : words.Skip(cmd == "apply" ? 1 : 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();

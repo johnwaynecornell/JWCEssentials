@@ -13,6 +13,7 @@ newage_csproj path
 newage_csproj list [--all] [--native]
 newage_csproj natives [NAME... | --app DIR] [--direct] [--platform OS | --all-platforms] [--json | --bare]
 newage_csproj inspect DIR [--recursive] [--platform OS | --all-platforms] [--json]
+newage_csproj inspect DIR --bare
 newage_csproj check (NAME... | --app DIR | --all) [--lane OS/ARCH/TOOLCHAIN] [--json | --bare]
 newage_csproj show NAME [NAME ...] [--recursive]
 newage_csproj apply App.csproj NAME [NAME ...] [--recursive] [--dry-run] [-u|--update]
@@ -167,12 +168,13 @@ roots and follows their includes across repositories. Add `--direct` to
 newage_csproj natives --source --repo NewLib --bare
 newage_csproj natives --platform Windows --bare
 newage_csproj natives --all-platforms --bare
+newage_csproj inspect bin/Debug/net10.0 --bare
 newage_csproj check --all --bare > available.txt
 newage_csproj check --app bin/Debug/net10.0 --bare
 ~~~
 
 `--bare` prints sorted, LF-terminated paths with forward slashes, one per line.
-Read them with `while IFS= read -r file` to preserve spaces. Both forms include
+Read them with `while IFS= read -r file` to preserve spaces. Native lists include
 optional artifacts. Use JSON for optional status, origins or missing files.
 
 * `natives --bare` prints names such as `libMercury.so` and preserves declared
@@ -181,12 +183,18 @@ optional artifacts. Use JSON for optional status, origins or missing files.
   `newage_named_path.sh bin` for bin artifacts. With `--all-platforms` you get
   the combined list even before building. Identical output lines appear once
   across surfaces and platforms. Use JSON when you need those distinctions.
+* `inspect DIR --bare` lists every observed file relative to DIR, including
+  settings, metadata and nested runtime assets. It skips directory links and
+  lists file links by name. It needs no catalog or metadata selection, even
+  with several apps in one directory. Discovery, platform and recursion options
+  have no effect on this file list. Filenames containing line breaks cause an
+  error before any lines are printed.
 * `check --bare` prints only files found in staging, relative to `$NewAge`,
   such as `lib/Debug/Linux/x86_64/gcc/libMercury.so`. Use `"$NewAge/$file"`
   from any working directory. Check the exit code before using the list.
   A failed check may still print the files it found.
 
-Neither inventory scans for unadvertised files. In a configured Bash context
+The native commands only list declared artifacts. In a configured Bash context
 use `ls "$(newage_named_path.sh lib)"` or `ls "$(newage_named_path.sh bin)"`
 to see the physical directories.
 
