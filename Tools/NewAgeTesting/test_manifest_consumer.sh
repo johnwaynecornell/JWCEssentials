@@ -39,3 +39,9 @@ if (!double.IsFinite(ratio) || Math.Abs(ratio - 1.0 / 3) > 1e-12) throw new Exce
 context.Output.WriteLine($"{expanded[0]} {color} {ratio}");
 CS
 dotnet run
+
+# A regular app, without its own manifest, should identify Mercury by UltraNumber.
+newage_csproj inspect bin/Debug/net10.0 --recursive
+newage_csproj check --app bin/Debug/net10.0 --json > ../native-report.json
+grep -F '"Mercury"' ../native-report.json >/dev/null
+grep -F '"JWCEssentials.net"' ../native-report.json >/dev/null

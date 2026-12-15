@@ -1,6 +1,33 @@
 JWCEssentials
 =============
 
+> **Coordinated review · feature/csproj-native-requirements**
+> Use this branch in JWCEssentials, CrystalCatalystLibrary and JWCCommandSpawn.
+> Keep NewLib on main. Older readers reject `native` anywhere in a selected catalog.
+> From an initialized Bash context with clean checkouts, sync the participating
+> repositories and rebuild the managed tools before querying manifests.
+>
+> ```bash
+> (
+>   set -e
+>   cd "$NewAge"
+>   branch=feature/csproj-native-requirements
+>   for repo in JWCEssentials CrystalCatalystLibrary JWCCommandSpawn; do
+>     test -d "$repo" || continue
+>     git -C "$repo" fetch origin "$branch"
+>     git -C "$repo" switch "$branch" || git -C "$repo" switch -c "$branch" FETCH_HEAD
+>     git -C "$repo" merge --ff-only FETCH_HEAD
+>   done
+>   newage_all_build_managed.sh Debug
+> )
+> ```
+>
+> This assumes current configuration and native builds. For new checkouts,
+> register them, run `newage_all_configure.sh` and use
+> `newage_all_build_coordinated.sh Debug` instead of the managed-only build.
+> Build JWCEssentials first, then Crystal and JWCCommandSpawn in either order.
+> Build NewLib after Crystal.
+
 JWCEssentials is a foundational utility library intended to support platform-agnostic modular software design.
 
 The repository contains both native C/C++ components and .NET bindings/utilities. It is designed to be usable as a public dependency while also serving as part of a larger private(for now!) architecture.
@@ -8,6 +35,11 @@ The repository contains both native C/C++ components and .NET bindings/utilities
 In the broader platform layout, higher-level projects may clone or consume JWCEssentials as a foundational module. The repository is therefore intentionally structured around portable build outputs, explicit staging, and reusable shell tooling.
 
 ## Find .NET libraries in NewAge
+
+Try `newage_csproj natives MethodPack Mercury` to see staged native requirements.
+After building an app, use `newage_csproj inspect bin/Debug/net10.0` and
+`newage_csproj check --app bin/Debug/net10.0`. See the
+[native inspection guide](docs/CSProj-Manifests.md#native-requirements-and-application-inspection).
 
 After building the managed tools, run `newage_csproj list --all` to see
 staged libraries or `newage_csproj list --source` to discover offerings

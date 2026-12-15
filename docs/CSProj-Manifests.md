@@ -10,7 +10,10 @@ XML. No manifest reader runs when you build the consumer.
 
 ~~~text
 newage_csproj path
-newage_csproj list [--all]
+newage_csproj list [--all] [--native]
+newage_csproj natives (NAME... | --app DIR) [--direct] [--platform OS | --all-platforms] [--json]
+newage_csproj inspect DIR [--recursive] [--platform OS | --all-platforms] [--json]
+newage_csproj check (NAME... | --app DIR) [--lane OS/ARCH/TOOLCHAIN] [--json]
 newage_csproj show NAME [NAME ...] [--recursive]
 newage_csproj apply App.csproj NAME [NAME ...] [--recursive] [--dry-run] [-u|--update]
 csproj_apply_manifest App.csproj FILE [FILE ...] [--catalog DIR] [--recursive] [--dry-run] [-u|--update]
@@ -18,7 +21,7 @@ csproj_apply_manifest App.csproj FILE [FILE ...] [--catalog DIR] [--recursive] [
 
 For staged commands add `--config CONFIG` and/or `--framework TFM`, or
 select one directory with `--ref-dir DIR`. For source discovery add
-`--source` and optionally `--repo REPO` to list, show or apply.
+`--source` and optionally `--repo REPO` to any command except path.
 `--all` is for staged lists only. Run either command without arguments for help.
 
 ## Try JWCEssentials alone
@@ -107,6 +110,123 @@ are added once. A conflict anywhere stops the entire edit, even with
 the same way with `csproj_apply_manifest App.csproj A.cs_proj.json B.cs_proj.json`.
 Named includes still need `--catalog DIR`.
 
+## Native requirements and application inspection
+
+Start with the question you want to answer. All three commands are read-only.
+
+~~~bash
+newage_csproj list --native
+newage_csproj natives CrystalOpenGL NewLib_Crystal
+newage_csproj natives CrystalOpenGL --direct
+newage_csproj natives Mercury --platform Windows --source
+newage_csproj natives CrystalOptics --all-platforms --json
+newage_csproj inspect ./bin/Debug/net10.0
+newage_csproj inspect ./bin/Debug/net10.0 --recursive --json
+newage_csproj natives --app ./bin/Debug/net10.0
+newage_csproj check --app ./bin/Debug/net10.0 --json
+newage_csproj check JWCCommandSpawn.net --framework net10.0 --lane Windows/AMD64/msvc
+~~~
+
+* **What does a provider declare?** `show` displays each direct declaration.
+  `show --recursive` walks authored includes. `list --native` includes offerings
+  with at least one direct or inherited file on either platform, including optional
+  files. `natives` combines all named roots and includes unless you use `--direct`.
+  Select Linux or Windows with `--platform`, or both with `--all-platforms`.
+  The default follows NewAge_Lane, falling back to the host OS. Queries need
+  no native build. Existing source, repository and staged catalog options apply.
+* **What did the build produce?** Point `inspect` at one build or publish output.
+  No app manifest or prior application of an offering is needed. It always scans
+  subdirectories and reads PE metadata without loading assemblies. It follows
+  linked files, skips directory links and warns about broken file links.
+  It shows managed assemblies, satellites, native PE images and ELF files.
+  JSON also lists other files, including companion scripts. `--recursive` adds
+  included providers to directly matched offerings. `natives --app DIR` resolves
+  those same includes by default. Scanning cannot tell which APIs run or which
+  of several runtime assets the loader will select.
+* **Which files are staged?** `check` follows includes from names or `--app DIR`.
+  It looks under `$NewAge/{lib,bin}/CONFIG/PLATFORM/ARCH/TOOLCHAIN` using
+  NewAge_Config (default Debug) and NewAge_Lane. Supply `--lane OS/ARCH/TOOLCHAIN`
+  for another existing lane or when the context has no lane. With `check`,
+  `--config` selects the native configuration even for `--source` or `--ref-dir`.
+  File presence tests do not establish permissions, ABI compatibility, loader
+  success or complete dependencies. A matching file in the app does not satisfy
+  a staging check. Collection and distribution are separate steps.
+
+### From an assembly to an offering
+
+The simple assembly identity in PE metadata must match the manifest filename
+stem **and** a direct assembly reference in that file, ignoring case.
+`UltraNumber.cs_proj.json` owns UltraNumber and offers Mercury. An observed
+JWCEssentials.net never implies all its consumers. MethodPack has no
+identifying assembly. Multiple candidate owners are an error. Use a narrower
+catalog or source repository. Matching by simple name cannot certify a version,
+publisher or build. Unmatched assemblies remain visible.
+
+A top-level `.deps.json` supplies target framework, package and runtime asset
+metadata. The scanner reports only files it actually sees as observations.
+When several metadata files exist, use `--deps MyApp.deps.json` to select
+one by filename. All files in that directory tree still count. Use separate
+outputs for isolation. Missing metadata produces a warning. Pass `--framework`
+when staged framework selection is ambiguous or to override metadata.
+
+### Authoring native declarations
+
+~~~json
+{
+  "name": "Widget",
+  "myReferences": ["Widget"],
+  "native": {
+    "Linux": { "lib": ["libWidget.so"], "optionalLib": ["widget-helper"] },
+    "Windows": { "lib": ["Widget.dll"], "bin": ["tools/helper.exe"] }
+  }
+}
+~~~
+
+Use `lib` and `bin` for files in those staging surfaces. NewAge shared
+libraries normally stage in `lib` on both systems. `optionalLib` and
+`optionalBin` record feature-specific files. For example, Linux Wayland
+clipboard access needs executable `crystal-clipboard` beside
+`libCrystalCatalystLibrary.so`. Check its individual status for that backend.
+Keep NuGet runtime assets and system drivers out of these lists. Describe any
+conditions to your users. Apply changes managed references only and never
+copies files, adds build targets or edits loader paths.
+
+Paths are relative with forward slashes. Use letters, digits, underscores,
+dots, plus signs, hyphens and internal spaces. Avoid empty components,
+dot segments, trailing dots, reserved device names and linked subdirectories.
+Staged file links are supported. Identity includes platform, surface and path,
+case-sensitive on Linux and case-insensitive on Windows. A required declaration
+wins over an optional one and the combined entry retains both origins.
+
+Omit `native` for an unaudited offering. An omitted platform leaves that platform
+unknown. `"Windows": {}` explicitly declares zero direct staged files for Windows.
+Includes still apply. Existing manifests remain valid. Older readers reject
+unknown keys even in unrelated manifests in the same catalog. Upgrade and rebuild
+the managed tools before using a catalog with these keys.
+
+### Scripted reports
+
+`natives`, `inspect` and `check` accept `--json`. Standard output contains one
+version 1 JSON document. `application.files` uses relative paths and
+`application.dependencies` holds package and asset metadata. `matchedOfferings`
+lists the roots. `providers` records owner assembly, file, includes, root flag and
+per-platform declaration status. `nativeRequirements` records platform, surface,
+path, optional flag, origins, possible application path matches by suffix,
+staged path and status. Only check probes staging. Other commands report
+`unchecked`. Inspect `warnings` and `unmatchedAssemblies` even on success.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Report produced. For check, all known required files were present or requirements explicitly empty. Coverage may be partial. |
+| 1 / 2 | Operational or validation failure / usage error. Diagnostic on stderr, no report. |
+| 3 | Required file missing from an existing surface. |
+| 4 | No matched declaration for this platform, including no matched offering. |
+| 5 | Required staging surface unavailable. Takes precedence over missing files. |
+
+Codes 3–5 apply to check only and return a report. Optional absences never
+fail a check. After relocating a collection, run `check --app` again against
+the collected context. Reports describe the selected workspace at query time.
+
 ## Which catalog am I looking at?
 
 * **Staged** is the default. `path` prints the actual directories under
@@ -124,7 +244,7 @@ Named includes still need `--catalog DIR`.
   Named includes still see the complete source catalog across repositories.
 * **Explicit directory** uses `--ref-dir DIR` for one flat staged catalog.
   It works without a workspace. It cannot be combined with source or
-  configuration selection. It selects input files only. Generated paths
+  configuration selection (except native configuration for check). It selects input files only. Generated paths
   still follow the provider's declared convention.
 * **Explicit file** uses `csproj_apply_manifest App.csproj File.cs_proj.json`.
   Relative includes resolve beside each declaring file. For named includes
@@ -140,7 +260,7 @@ always resolves the entire graph.
 Staged configuration defaults to `NewAge_Config` or Debug. Use
 `--config Release --framework net10.0` to select explicitly. Without a
 framework, path and list enumerate all choices. Apply first uses a single
-literal unconditional project target when available. Otherwise show and
+literal unconditional project target when available. Otherwise queries by name and
 apply require a single framework containing all requested names. Explicit
 selection does not retarget your project. For multiple targets verify the
 offering is valid for **every** target, since additions are unconditional.
@@ -255,7 +375,7 @@ Whitespace and comments are retained where possible, though XML serialization
 can normalize quotes or spacing. A changed project is replaced from a sibling
 temporary file after checking the original snapshot, with a timestamped
 `.bak` alongside it. Unchanged projects and previews create no backup.
-Exit codes are 0 for success, 2 for usage errors and 1 for other failures.
+Apply exit codes are 0 for success, 2 for usage errors and 1 for other failures.
 Review the diff, restore and build normally. There is no ongoing ownership
 or automatic synchronization.
 

@@ -3,5 +3,9 @@
   "description": "Arbitrary-precision arithmetic via UltraNumber. Requires the native Mercury library.",
   "myReferences": [
     "UltraNumber"
-  ]
+  ],
+  "native": {
+    "Linux": { "lib": ["libMercury.so"] },
+    "Windows": { "lib": ["Mercury.dll"] }
+  }
 }

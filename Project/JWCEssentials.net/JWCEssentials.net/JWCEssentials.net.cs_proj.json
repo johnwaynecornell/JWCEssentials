@@ -3,5 +3,9 @@
   "description": "Shared .NET contexts, utilities and bindings. Native calls require JWCEssentials.",
   "myReferences": [
     "JWCEssentials.net"
-  ]
+  ],
+  "native": {
+    "Linux": { "lib": ["libJWCEssentials.so"] },
+    "Windows": { "lib": ["JWCEssentials.dll"] }
+  }
 }

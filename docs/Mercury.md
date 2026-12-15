@@ -7,7 +7,8 @@ The `.NET` binding (`Mercury.net`) wraps the C API in the `UltraNumber` class wi
 From a configured NewAge workspace, use `newage_csproj apply MyApp.csproj Mercury`
 to reference UltraNumber.dll in a .NET 10 project. Build the native Mercury
 library too and keep its lane available at runtime. The manifest configures
-the managed reference only. See the [consumer guide](CSProj-Manifests.md).
+the managed reference only. Try `newage_csproj check Mercury` to verify
+the active lane. Inspection associates UltraNumber.dll with Mercury. See the [consumer guide](CSProj-Manifests.md).
 
 ---
 
