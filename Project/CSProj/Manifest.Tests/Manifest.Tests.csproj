@@ -18,5 +18,8 @@
     </PackageReference>
   </ItemGroup>
 
-  <ItemGroup><ProjectReference Include="../CSProj/CSProj.csproj" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../CSProj/CSProj.csproj" />
+    <ProjectReference Include="../newage_csproj/newage_csproj.csproj" />
+  </ItemGroup>
 </Project>

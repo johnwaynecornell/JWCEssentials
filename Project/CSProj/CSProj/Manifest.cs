@@ -11,8 +11,15 @@ public sealed record Offering(string File, string? Repo, string Name, string Des
 {
     public const string Suffix = ".cs_proj.json";
 
+    public NativeDeclaration Native { get; init; } = new([], []);
+
+    // Only a direct assembly matching the companion filename identifies this offering.
+    public string? Assembly => !IsFile(File) ? null : Items.FirstOrDefault(i => !i.Package &&
+        ManifestCatalog.Names.Equals(i.Id, Path.GetFileName(File)[..^Suffix.Length]))?.Id;
+
     private sealed class Data
     {
+        public JsonElement Native { get; init; }
         public required string Name { get; init; }
         public string Description { get; init; } = "";
         public string[] Include { get; init; } = [];
@@ -52,7 +59,8 @@ public sealed record Offering(string File, string? Repo, string Name, string Des
                 .Concat(data.References.Select(s => Requirement.Parse(s, "Reference")))
                 .Concat(data.PackageReferences.Select(s => Requirement.Parse(s, "PackageReference")))
                 .Select(x => new Requirement(x, file)).ToArray();
-            return new(Path.GetFullPath(file), repo, data.Name, data.Description, data.Include, items);
+            return new(Path.GetFullPath(file), repo, data.Name, data.Description, data.Include, items)
+                { Native = NativeDeclaration.Parse(data.Native) };
         }
         catch (Exception e) when (e is JsonException or XmlException or InvalidDataException or ArgumentException)
         {

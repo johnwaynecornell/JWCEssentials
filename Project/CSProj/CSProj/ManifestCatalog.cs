@@ -1,6 +1,9 @@
 namespace VSXml;
 
-public sealed record Composition(IReadOnlyList<Offering> Providers, IReadOnlyList<Requirement> Items);
+public sealed record Composition(IReadOnlyList<Offering> Providers, IReadOnlyList<Requirement> Items)
+{
+    public IReadOnlyList<NativeRequirement> NativeRequirements { get; } = NativeRequirement.Merge(Providers);
+}
 
 public sealed class ManifestCatalog
 {
@@ -84,7 +87,9 @@ public sealed class ManifestCatalog
 
     public Composition Resolve(Offering root) => Resolve([root]);
 
-    public Composition Resolve(IReadOnlyList<Offering> roots)
+    public Composition Resolve(IReadOnlyList<Offering> roots) => Resolve(roots, direct: false);
+
+    public Composition Resolve(IReadOnlyList<Offering> roots, bool direct)
     {
         if (roots.Count == 0) throw new ArgumentException("Specify at least one offering.");
         var providers = new List<Offering>();
@@ -99,7 +104,7 @@ public sealed class ManifestCatalog
                     string.Join(" -> ", stack.Append(m).Select(a => a.Name)));
             stack.Add(m);
             providers.Add(m);
-            foreach (var include in m.Includes)
+            foreach (var include in direct ? Array.Empty<string>() : m.Includes)
             {
                 Offering child;
                 try

@@ -29,6 +29,8 @@ public sealed class ManifestArguments
                 Console.WriteLine($"{provider.Name}  {provider.File}");
             Console.WriteLine($"{composition.Items.Count} distinct requirements.");
         }
+        if (composition.NativeRequirements.Count > 0)
+            Console.WriteLine($"Native artifacts declared across platforms: {composition.NativeRequirements.Count}. Apply only configures managed references.");
         var plan = new ManifestPlan(project, composition, Has("--update"));
         foreach (var action in plan.Actions) Console.WriteLine(action);
         if (!plan.Changed) Console.WriteLine("No changes.");
