@@ -3,34 +3,50 @@ using VSXml;
 if (args.Length == 0 || args.Any(a => a is "help" or "-h" or "--help"))
 {
     Console.WriteLine("""
-        Discover library offerings and add ordinary MSBuild references to your project.
+        newage_csproj COMMAND [options]
+        Discover library offerings, configure a .NET project or inspect a build.
 
-        newage_csproj path                       Locate managed reference directories
-        newage_csproj list [--all]               List offerings, plus DLLs with --all
-        newage_csproj list --source [--repo REPO]    Discover before building
-        newage_csproj show NAME... [--recursive]    Inspect direct or composed requirements
-        newage_csproj apply App.csproj NAME... [--recursive] [--dry-run] [-u|--update]
+        Find a library
+          path                         Locate staged managed references
+          list [--all]                 List offerings, plus staged DLLs with --all
+          list --source [--repo REPO]  Discover offerings before building
+          show NAME... [--recursive]   Show declarations and optionally follow includes
 
-        newage_csproj list --native              Direct or inherited native artifacts (any OS)
-        newage_csproj natives [NAME...] [--direct] [--platform Linux|Windows | --all-platforms]
-        newage_csproj inspect DIRECTORY [--recursive]   Scan files and identify offering owners
-        newage_csproj check (NAME... | --all) [--lane Windows/AMD64/msvc]   Verify staged files
-        With no names, natives lists all declared files. check --all verifies that inventory.
-        natives --bare prints distinct filenames including any companion subdirectories.
-        Try natives --all-platforms --bare. Use --json for platform, surface and origins.
-        inspect DIRECTORY --bare lists every observed file relative to DIRECTORY.
-        check --bare lists found files relative to the workspace.
-        natives/check accept --app DIRECTORY instead of names. Includes resolve by default.
-        All three accept --json. Select metadata with --deps App.deps.json in shared outputs.
-        Platform defaults to NewAge_Lane then host. Check needs a lane. No libraries are loaded.
+        Configure a project
+          apply App.csproj NAME... [--dry-run] [-u|--update] [--recursive]
+          Try newage_csproj apply MyApp.csproj CrystalOpenGL --dry-run
+          Apply follows includes. --recursive also shows contributing manifests.
+          Preview changes with --dry-run. Updates allow simple version or path changes.
+          For standalone files, see csproj_apply_manifest --help.
 
-        Staged by default. Choose --config Debug --framework net10.0 or --ref-dir DIR.
-        Use --source [--repo REPO] with offering commands for workspace sources instead.
-        Try newage_csproj show CrystalOpenGL --recursive --framework net10.0
-        Apply always includes dependencies. --recursive also lists contributing offerings.
-        Try newage_csproj apply PilotRefsProj.csproj NewLib_Crystal CrystalOpenGL --dry-run
-        Preview with --dry-run. Updates allow simple version or path changes only.
-        For a standalone JSON file see csproj_apply_manifest --help.
+        Explore native requirements
+          list --native                Which offerings declare or inherit native files?
+          natives [NAME...] [--direct] Which files do they declare? Omit names for all.
+          check NAME... | check --all  Which declared files are in the selected lane?
+
+        Plan a package from a build directory
+          newage_csproj inspect DIR --bare        Files already in DIR, relative to DIR
+          newage_csproj natives --app DIR --bare  Declared native names, even if absent
+          newage_csproj check --app DIR --bare    Found paths relative to $NewAge
+
+          Replace DIR with your output directory, e.g. bin/Debug/net10.0.
+          inspect --bare lists every file regardless of platform.
+          For Linux and Windows declarations together, run
+          newage_csproj natives --app DIR --all-platforms --bare
+          Optional files are included. Check the exit code before using found paths.
+
+        Report options
+          inspect DIR matches assemblies to offerings. No app manifest needed.
+          Use --json with inspect, natives or check for origins, status and warnings.
+          inspect DIR --recursive follows includes. natives and check follow them
+          by default. Select metadata with --deps App.deps.json in shared outputs.
+          inspect and natives accept --platform Linux|Windows or --all-platforms.
+          Default platform follows NewAge_Lane, then the host. check needs an active
+          lane or an explicit --lane such as Windows/AMD64/msvc.
+
+        Catalog options
+          Staged by default. Select --config Debug --framework net10.0, point to
+          --ref-dir DIR or search workspace sources with --source [--repo REPO].
         """);
     return 0;
 }

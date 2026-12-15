@@ -106,7 +106,10 @@ Run `newage_csproj natives CrystalOpenGL --source` before building.
 After building your app, try `newage_csproj inspect bin/Debug/net10.0 --recursive`
 and `newage_csproj check --app bin/Debug/net10.0`. The first reads the output.
 The second verifies declared requirements in the active native lane.
-No app manifest is needed. Library authors can [declare native files](CSProj-Manifests.md#authoring-native-declarations)
+No app manifest is needed. When preparing a distribution, [compare the output,
+declarations and staged files](CSProj-Manifests.md#plan-a-package-from-a-build-directory).
+
+Library authors can [declare native files](CSProj-Manifests.md#authoring-native-declarations)
 and associate their own assembly by matching its simple name in the companion
 filename and a direct reference.
 

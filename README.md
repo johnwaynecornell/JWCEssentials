@@ -36,10 +36,10 @@ In the broader platform layout, higher-level projects may clone or consume JWCEs
 
 ## Find .NET libraries in NewAge
 
-Try `newage_csproj natives MethodPack Mercury` to see staged native requirements.
+Try `newage_csproj natives MethodPack Mercury` to see declared native requirements.
 After building an app, use `newage_csproj inspect bin/Debug/net10.0` and
 `newage_csproj check --app bin/Debug/net10.0`. See the
-[native inspection guide](docs/CSProj-Manifests.md#native-requirements-and-application-inspection).
+[packaging walkthrough](docs/CSProj-Manifests.md#plan-a-package-from-a-build-directory).
 
 After building the managed tools, run `newage_csproj list --all` to see
 staged libraries or `newage_csproj list --source` to discover offerings

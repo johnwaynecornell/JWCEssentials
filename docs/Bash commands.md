@@ -151,15 +151,23 @@ The managed build forwards these compiled commands into bin. Run
 file. See the [CSProj manifest guide](CSProj-Manifests.md) for switches,
 conflict handling and collection.
 
-Use `newage_csproj list --native` for direct or inherited native requirements.
-Run `newage_csproj natives` to list declared files across offerings.
-Use `newage_csproj inspect DIR --bare` for all files relative to DIR.
-Use `newage_csproj check --all --bare` for workspace-relative paths of
-found files. Check the exit code for incomplete results.
-Try `newage_csproj natives NAME... --all-platforms`,
-`newage_csproj inspect DIR --recursive` or `newage_csproj check --app DIR`.
-These three read-only queries accept `--json`. See
-[scripted reports and exit codes](CSProj-Manifests.md#scripted-reports).
+Use `newage_csproj list --native` to find offerings with native requirements.
+Run `newage_csproj natives` to list declared files or `newage_csproj check --all`
+to verify their availability in staging.
+
+To [plan a package](CSProj-Manifests.md#plan-a-package-from-a-build-directory),
+compare the output directory, declared native names and available staged files.
+
+```bash
+app=./bin/Debug/net10.0
+newage_csproj inspect "$app" --bare
+newage_csproj natives --app "$app" --bare
+newage_csproj check --app "$app" --bare
+```
+
+Use `natives --app "$app" --all-platforms --bare` for both platforms.
+For optional files and missing dependencies see
+[JSON reports and exit codes](CSProj-Manifests.md#scripted-reports).
 
 ## Context Management
 

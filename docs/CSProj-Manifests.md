@@ -113,7 +113,41 @@ Named includes still need `--catalog DIR`.
 
 ## Native requirements and application inspection
 
-Start with the question you want to answer. All three commands are read-only.
+### Plan a package from a build directory
+
+Start with your application's build or publish directory. No app manifest is
+required. In Bash, set `app` to the output you intend to ship and compare
+these three lists.
+
+~~~bash
+app=./bin/Debug/net10.0
+newage_csproj inspect "$app" --bare
+newage_csproj natives --app "$app" --bare
+newage_csproj check --app "$app" --bare
+~~~
+
+| Question | Command | How to read each line |
+| --- | --- | --- |
+| What do I already have? | `inspect` | A file relative to `$app`, including package assets and settings. |
+| Which native files should I account for? | `natives` | A name or companion path declared by a matched offering or its includes, even if absent from the output. |
+| Where can I find those files? | `check` | A file found in the selected staging lane, relative to `$NewAge`. Check the exit code before using a partial list. |
+
+For example, CrystalTestExplorer can use native windowing even when its
+output contains no `libCrystalCatalystLibrary.so`. The managed binding
+identifies the offering that declares the library. On Linux, the Wayland
+clipboard backend also needs `crystal-clipboard` beside that library.
+
+To see Linux and Windows declarations together, run
+`newage_csproj natives --app "$app" --all-platforms --bare`.
+Adding `--all-platforms` to `inspect --bare` leaves its list unchanged.
+It already includes every file in the output tree, including assets for
+other platforms.
+
+For packaging decisions, run `newage_csproj check --app "$app" --json`.
+Review optional files, missing requirements and unmatched assemblies.
+These commands do not copy files or establish complete runtime coverage.
+
+### Explore declarations and staging
 
 ~~~bash
 newage_csproj list --native
