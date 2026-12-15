@@ -223,7 +223,7 @@ public sealed class NativeTests : IDisposable
             }
         }
         Write("bin/Debug/Windows/AMD64/msvc/tools/my helper.exe", "");
-        Assert.Equal("bin/missing.exe\nbin/tools/my helper.exe\n", await Query(0, "natives", "--bare"));
+        Assert.Equal("missing.exe\ntools/my helper.exe\n", await Query(0, "natives", "--bare"));
         Assert.Equal("bin/Debug/Windows/AMD64/msvc/tools/my helper.exe\n",
             await Query(3, "check", "--all", "--bare"));
         using var report = JsonDocument.Parse(await Query(3, "check", "--all", "--json"));
@@ -232,6 +232,20 @@ public sealed class NativeTests : IDisposable
         Assert.Equal(4, files[0].GetProperty("origins").GetArrayLength());
         Assert.Empty(await Query(2, "check", "--all", "Provider1"));
         Assert.Empty(await Query(2, "natives", "--bare", "--json"));
-        Assert.Empty(await Query(2, "natives", "--bare", "--all-platforms"));
+    }
+
+    [Fact]
+    public async Task BareNamesKeepCompanionDirectoriesAndCombineIdenticalPaths()
+    {
+        Write("Widget.cs_proj.json", """
+            {"name":"Widget","native":{
+                "Linux":{"lib":["libWidget.so","tools/shared"],"bin":["tools/shared"]},
+                "Windows":{"lib":["Widget.dll"],"optionalBin":["tools/shared"]}
+            }}
+            """);
+        Assert.Equal("Widget.dll\nlibWidget.so\ntools/shared\n",
+            await Query(0, "natives", "--all-platforms", "--bare", "--ref-dir", dir));
+        Assert.Equal("libWidget.so\ntools/shared\n",
+            await Query(0, "natives", "Widget", "--platform", "Linux", "--bare", "--ref-dir", dir));
     }
 }

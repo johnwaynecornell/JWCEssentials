@@ -16,8 +16,9 @@ if (args.Length == 0 || args.Any(a => a is "help" or "-h" or "--help"))
         newage_csproj inspect DIRECTORY [--recursive]   Scan files and identify offering owners
         newage_csproj check (NAME... | --all) [--lane Windows/AMD64/msvc]   Verify staged files
         With no names, natives lists all declared files. check --all verifies that inventory.
-        --bare prints one path per line. natives uses lib/ or bin/, check lists found files
-        relative to the workspace. Use --json for provenance and optional status.
+        natives --bare prints distinct filenames including any companion subdirectories.
+        Try natives --all-platforms --bare. Use --json for platform, surface and origins.
+        check --bare lists found files relative to the workspace.
         natives/check accept --app DIRECTORY instead of names. Includes resolve by default.
         All three accept --json. Select metadata with --deps App.deps.json in shared outputs.
         Platform defaults to NewAge_Lane then host. Check needs a lane. No libraries are loaded.
@@ -89,7 +90,7 @@ try
         || source && (selection || dir != null || cmd == "path" || cmd == "list" && options.Has("--all"))
         || !source && repo != null || dir != null && selection
         || options.Has("--deps") && appPath == null
-        || options.Has("--bare") && (options.Has("--json") || options.Has("--all-platforms"))
+        || options.Has("--bare") && options.Has("--json")
         || options.Has("--platform") && options.Has("--all-platforms"))
         throw new ArgumentException("Invalid arguments or discovery combination. See newage_csproj --help.");
 

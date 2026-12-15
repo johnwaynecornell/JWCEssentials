@@ -166,6 +166,7 @@ roots and follows their includes across repositories. Add `--direct` to
 ~~~bash
 newage_csproj natives --source --repo NewLib --bare
 newage_csproj natives --platform Windows --bare
+newage_csproj natives --all-platforms --bare
 newage_csproj check --all --bare > available.txt
 newage_csproj check --app bin/Debug/net10.0 --bare
 ~~~
@@ -174,8 +175,12 @@ newage_csproj check --app bin/Debug/net10.0 --bare
 Read them with `while IFS= read -r file` to preserve spaces. Both forms include
 optional artifacts. Use JSON for optional status, origins or missing files.
 
-* `natives --bare` prints declared surface and path, such as
-  `lib/libMercury.so`, even before building. Choose one platform.
+* `natives --bare` prints names such as `libMercury.so` and preserves declared
+  subdirectories such as `tools/helper`. It omits the staging surface. For a
+  known lib offering, join the name to `$(newage_named_path.sh lib)`. Use
+  `newage_named_path.sh bin` for bin artifacts. With `--all-platforms` you get
+  the combined list even before building. Identical output lines appear once
+  across surfaces and platforms. Use JSON when you need those distinctions.
 * `check --bare` prints only files found in staging, relative to `$NewAge`,
   such as `lib/Debug/Linux/x86_64/gcc/libMercury.so`. Use `"$NewAge/$file"`
   from any working directory. Check the exit code before using the list.

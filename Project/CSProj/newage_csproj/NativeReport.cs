@@ -23,7 +23,7 @@ internal static class NativeReport
         if (options.Has("--bare"))
         {
             var paths = lane == null
-                ? requirements.Select(r => $"{r.Surface}/{r.Path}")
+                ? requirements.Select(r => r.Path).Distinct(StringComparer.Ordinal)
                 : requirements.Where(r => r.Status == "found")
                     .Select(r => Path.GetRelativePath(lane.Workspace, r.StagedPath!).Replace('\\', '/'));
             foreach (var path in paths.Order(StringComparer.Ordinal)) Console.Write(path + "\n");
