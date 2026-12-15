@@ -25,14 +25,15 @@ if (args.Length == 0 || args.Any(a => a is "help" or "-h" or "--help"))
           check NAME... | check --all  Which declared files are in the selected lane?
 
         Plan a package from a build directory
-          newage_csproj inspect DIR --bare        Files already in DIR, relative to DIR
-          newage_csproj natives --app DIR --bare  Declared native names, even if absent
-          newage_csproj check --app DIR --bare    Found paths relative to $NewAge
+          newage_csproj inspect DIR [--bare]        Inspect the build output
+          newage_csproj natives --app DIR [--bare]  List declared native files
+          newage_csproj check --app DIR [--bare]    Verify files in staging
 
           Replace DIR with your output directory, e.g. bin/Debug/net10.0.
-          inspect --bare lists every file regardless of platform.
-          For Linux and Windows declarations together, run
-          newage_csproj natives --app DIR --all-platforms --bare
+          Use --bare for one path per line. inspect lists all files relative to DIR
+          regardless of platform. natives lists names. check lists found paths
+          relative to $NewAge.
+          newage_csproj natives --app DIR --all-platforms [--bare]  Linux and Windows
           Optional files are included. Check the exit code before using found paths.
 
         Report options
