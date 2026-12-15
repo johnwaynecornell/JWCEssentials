@@ -1,6 +1,9 @@
 namespace VSXml;
 
-public sealed record Composition(IReadOnlyList<Offering> Providers, IReadOnlyList<Requirement> Items);
+public sealed record Composition(IReadOnlyList<Offering> Providers, IReadOnlyList<Requirement> Items)
+{
+    public IReadOnlyList<NativeRequirement> NativeRequirements { get; } = NativeRequirement.Merge(Providers);
+}
 
 public sealed class ManifestCatalog
 {
@@ -84,13 +87,34 @@ public sealed class ManifestCatalog
 
     public Composition Resolve(Offering root) => Resolve([root]);
 
-    public Composition Resolve(IReadOnlyList<Offering> roots)
+    public Composition Resolve(IReadOnlyList<Offering> roots) => Resolve(roots, direct: false);
+
+    public Composition Resolve(IReadOnlyList<Offering> roots, bool direct)
     {
         if (roots.Count == 0) throw new ArgumentException("Specify at least one offering.");
+        var items = new Dictionary<string, Requirement>(Names);
+        void Reconcile(Offering m)
+        {
+            foreach (var item in m.Items)
+            {
+                if (!items.TryAdd(item.Key, item) &&
+                    Requirement.Signature(items[item.Key].Element) != Requirement.Signature(item.Element))
+                    throw new InvalidDataException($"Conflicting {item.Key} in {items[item.Key].Origin} and {item.Origin}");
+            }
+        }
+        var providers = Traverse(roots, direct, Reconcile);
+        return new(providers, items.Values.ToArray());
+    }
+
+    // An inventory does not require unrelated managed package versions to reconcile.
+    public IReadOnlyList<Offering> Providers(IReadOnlyList<Offering> roots, bool direct = false) =>
+        Traverse(roots, direct, null);
+
+    IReadOnlyList<Offering> Traverse(IReadOnlyList<Offering> roots, bool direct, Action<Offering>? onResolved)
+    {
         var providers = new List<Offering>();
         var done = new HashSet<string>(Paths);
         var stack = new List<Offering>();
-        var items = new Dictionary<string, Requirement>(Names);
         void Visit(Offering m)
         {
             if (done.Contains(m.File)) return;
@@ -99,7 +123,7 @@ public sealed class ManifestCatalog
                     string.Join(" -> ", stack.Append(m).Select(a => a.Name)));
             stack.Add(m);
             providers.Add(m);
-            foreach (var include in m.Includes)
+            foreach (var include in direct ? Array.Empty<string>() : m.Includes)
             {
                 Offering child;
                 try
@@ -117,16 +141,11 @@ public sealed class ManifestCatalog
                 }
                 Visit(child);
             }
-            foreach (var item in m.Items)
-            {
-                if (!items.TryAdd(item.Key, item) &&
-                    Requirement.Signature(items[item.Key].Element) != Requirement.Signature(item.Element))
-                    throw new InvalidDataException($"Conflicting {item.Key} in {items[item.Key].Origin} and {item.Origin}");
-            }
+            onResolved?.Invoke(m);
             stack.RemoveAt(stack.Count - 1);
             done.Add(m.File);
         }
         foreach (var root in roots) Visit(root);
-        return new(providers, items.Values.ToArray());
+        return providers;
     }
 }

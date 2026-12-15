@@ -1,6 +1,8 @@
 JWCEssentials
 =============
 
+[Upgrade notice · Native requirements](NOTICE.20261215.NativeRequirements.md) — Rebuild the managed tools before querying updated manifests.
+
 JWCEssentials is a foundational utility library intended to support platform-agnostic modular software design.
 
 The repository contains both native C/C++ components and .NET bindings/utilities. It is designed to be usable as a public dependency while also serving as part of a larger private(for now!) architecture.
@@ -8,6 +10,11 @@ The repository contains both native C/C++ components and .NET bindings/utilities
 In the broader platform layout, higher-level projects may clone or consume JWCEssentials as a foundational module. The repository is therefore intentionally structured around portable build outputs, explicit staging, and reusable shell tooling.
 
 ## Find .NET libraries in NewAge
+
+Try `newage_csproj natives MethodPack Mercury` to see declared native requirements.
+After building an app, use `newage_csproj inspect bin/Debug/net10.0` and
+`newage_csproj check --app bin/Debug/net10.0`. See the
+[packaging walkthrough](docs/CSProj-Manifests.md#plan-a-package-from-a-build-directory).
 
 After building the managed tools, run `newage_csproj list --all` to see
 staged libraries or `newage_csproj list --source` to discover offerings
