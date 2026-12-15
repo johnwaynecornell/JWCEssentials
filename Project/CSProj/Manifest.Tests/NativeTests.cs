@@ -168,19 +168,8 @@ public sealed class NativeTests : IDisposable
 
         async Task<JsonElement> Run(int exit, params string[] args)
         {
-            var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };
-            start.Environment["NewAge"] = dir;
-            start.Environment["NewAge_Lane"] = "Windows/AMD64/msvc";
-            start.Environment["NewAge_Config"] = "Debug";
-            start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "newage_csproj.dll"));
-            foreach (var arg in args.Concat(["--ref-dir", dir, "--json"])) start.ArgumentList.Add(arg);
-            using var process = Process.Start(start)!;
-            var output = process.StandardOutput.ReadToEndAsync();
-            var error = process.StandardError.ReadToEndAsync();
-            await process.WaitForExitAsync();
-            Assert.Equal("", await error);
-            Assert.Equal(exit, process.ExitCode);
-            using var doc = JsonDocument.Parse(await output);
+            var output = await Query(exit, [.. args, "--ref-dir", dir, "--json"]);
+            using var doc = JsonDocument.Parse(output);
             Assert.Equal(exit, doc.RootElement.GetProperty("exitCode").GetInt32());
             return doc.RootElement.Clone();
         }
@@ -198,5 +187,51 @@ public sealed class NativeTests : IDisposable
         Assert.Equal("missing", helper.GetProperty("status").GetString());
         Write("bin/Debug/Windows/AMD64/msvc/tools/Helper.exe", "staged copy");
         await Run(0, "check", "--app", app);
+    }
+
+    async Task<string> Query(int exit, params string[] args)
+    {
+        var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };
+        start.Environment["NewAge"] = dir;
+        start.Environment["NewAge_Lane"] = "Windows/AMD64/msvc";
+        start.Environment["NewAge_Config"] = "Debug";
+        start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "newage_csproj.dll"));
+        foreach (var arg in args) start.ArgumentList.Add(arg);
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        Assert.Equal(exit, process.ExitCode);
+        if (exit == 2) Assert.NotEmpty(await error);
+        else Assert.Equal("", await error);
+        return await output;
+    }
+
+    [Fact]
+    public async Task CatalogCombinesFrameworksWithoutReconcilingManagedVersions()
+    {
+        foreach (var framework in new[] { "net8.0", "net10.0" })
+        {
+            foreach (var version in new[] { 1, 2 })
+            {
+                var name = "Provider" + version;
+                Write($"DotNet/Libs/lib/Debug/{framework}/{name}.cs_proj.json", JsonSerializer.Serialize(new
+                {
+                    name, packageReferences = new[] { $"<PackageReference Include='Shared' Version='{version}.0.0' />" },
+                    native = new { Windows = new { bin = new[] { "tools/my helper.exe", "missing.exe" } } }
+                }));
+            }
+        }
+        Write("bin/Debug/Windows/AMD64/msvc/tools/my helper.exe", "");
+        Assert.Equal("bin/missing.exe\nbin/tools/my helper.exe\n", await Query(0, "natives", "--bare"));
+        Assert.Equal("bin/Debug/Windows/AMD64/msvc/tools/my helper.exe\n",
+            await Query(3, "check", "--all", "--bare"));
+        using var report = JsonDocument.Parse(await Query(3, "check", "--all", "--json"));
+        var files = report.RootElement.GetProperty("nativeRequirements");
+        Assert.Equal(2, files.GetArrayLength());
+        Assert.Equal(4, files[0].GetProperty("origins").GetArrayLength());
+        Assert.Empty(await Query(2, "check", "--all", "Provider1"));
+        Assert.Empty(await Query(2, "natives", "--bare", "--json"));
+        Assert.Empty(await Query(2, "natives", "--bare", "--all-platforms"));
     }
 }

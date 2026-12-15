@@ -29,7 +29,8 @@ public sealed record NativeAnalysis(ApplicationInspection? Application, string[]
         }).ToArray();
 
         var warnings = new List<string>(app?.Warnings ?? []);
-        if (roots.Length == 0) warnings.Add("No offering matched the observed managed assemblies.");
+        if (roots.Length == 0) warnings.Add(app == null ? "No offerings in the selected catalog." :
+            "No offering matched the observed managed assemblies.");
         if (unmatched?.Length > 0) warnings.Add($"{unmatched.Length} managed assemblies have no matching offering.");
         if (providers.Any(m => m.Declarations.Values.Any(v => v is "undeclared" or "unknownPlatform")))
             warnings.Add("Some offerings lack declarations for the selection. Native coverage may be incomplete.");

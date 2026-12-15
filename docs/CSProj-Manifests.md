@@ -11,9 +11,9 @@ XML. No manifest reader runs when you build the consumer.
 ~~~text
 newage_csproj path
 newage_csproj list [--all] [--native]
-newage_csproj natives (NAME... | --app DIR) [--direct] [--platform OS | --all-platforms] [--json]
+newage_csproj natives [NAME... | --app DIR] [--direct] [--platform OS | --all-platforms] [--json | --bare]
 newage_csproj inspect DIR [--recursive] [--platform OS | --all-platforms] [--json]
-newage_csproj check (NAME... | --app DIR) [--lane OS/ARCH/TOOLCHAIN] [--json]
+newage_csproj check (NAME... | --app DIR | --all) [--lane OS/ARCH/TOOLCHAIN] [--json | --bare]
 newage_csproj show NAME [NAME ...] [--recursive]
 newage_csproj apply App.csproj NAME [NAME ...] [--recursive] [--dry-run] [-u|--update]
 csproj_apply_manifest App.csproj FILE [FILE ...] [--catalog DIR] [--recursive] [--dry-run] [-u|--update]
@@ -151,6 +151,39 @@ newage_csproj check JWCCommandSpawn.net --framework net10.0 --lane Windows/AMD64
   File presence tests do not establish permissions, ABI compatibility, loader
   success or complete dependencies. A matching file in the app does not satisfy
   a staging check. Collection and distribution are separate steps.
+
+### List native files
+
+`list --native` lists offerings. Run `newage_csproj natives` without names to
+list distinct declared files and their providers. Use `check --all` to verify
+that inventory. Both commands resolve each staged framework separately
+before combining native requirements, preserving declaration origins in JSON.
+Use `--framework net10.0` for one framework. Unrelated managed package versions
+can coexist in the inventory. Source discovery supports `--repo` to select
+roots and follows their includes across repositories. Add `--direct` to
+`natives` to restrict the result to direct declarations.
+
+~~~bash
+newage_csproj natives --source --repo NewLib --bare
+newage_csproj natives --platform Windows --bare
+newage_csproj check --all --bare > available.txt
+newage_csproj check --app bin/Debug/net10.0 --bare
+~~~
+
+`--bare` prints sorted, LF-terminated paths with forward slashes, one per line.
+Read them with `while IFS= read -r file` to preserve spaces. Both forms include
+optional artifacts. Use JSON for optional status, origins or missing files.
+
+* `natives --bare` prints declared surface and path, such as
+  `lib/libMercury.so`, even before building. Choose one platform.
+* `check --bare` prints only files found in staging, relative to `$NewAge`,
+  such as `lib/Debug/Linux/x86_64/gcc/libMercury.so`. Use `"$NewAge/$file"`
+  from any working directory. Check the exit code before using the list.
+  A failed check may still print the files it found.
+
+Neither inventory scans for unadvertised files. In a configured Bash context
+use `ls "$(newage_named_path.sh lib)"` or `ls "$(newage_named_path.sh bin)"`
+to see the physical directories.
 
 ### From an assembly to an offering
 

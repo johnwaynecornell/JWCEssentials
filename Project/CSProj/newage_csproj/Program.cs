@@ -12,9 +12,12 @@ if (args.Length == 0 || args.Any(a => a is "help" or "-h" or "--help"))
         newage_csproj apply App.csproj NAME... [--recursive] [--dry-run] [-u|--update]
 
         newage_csproj list --native              Direct or inherited native artifacts (any OS)
-        newage_csproj natives NAME... [--direct] [--platform Linux|Windows | --all-platforms]
+        newage_csproj natives [NAME...] [--direct] [--platform Linux|Windows | --all-platforms]
         newage_csproj inspect DIRECTORY [--recursive]   Scan files and identify offering owners
-        newage_csproj check NAME... [--lane Windows/AMD64/msvc]   Verify staged files
+        newage_csproj check (NAME... | --all) [--lane Windows/AMD64/msvc]   Verify staged files
+        With no names, natives lists all declared files. check --all verifies that inventory.
+        --bare prints one path per line. natives uses lib/ or bin/, check lists found files
+        relative to the workspace. Use --json for provenance and optional status.
         natives/check accept --app DIRECTORY instead of names. Includes resolve by default.
         All three accept --json. Select metadata with --deps App.deps.json in shared outputs.
         Platform defaults to NewAge_Lane then host. Check needs a lane. No libraries are loaded.
@@ -44,7 +47,12 @@ try
         flags.Add("--json");
         values.Add("--deps");
         if (cmd != "inspect") values.Add("--app");
-        if (cmd == "check") values.Add("--lane");
+        if (cmd != "inspect") flags.Add("--bare");
+        if (cmd == "check")
+        {
+            values.Add("--lane");
+            flags.Add("--all");
+        }
         else
         {
             values.Add("--platform");
@@ -63,11 +71,14 @@ try
     var config = options["--config"] ?? Environment.GetEnvironmentVariable("NewAge_Config") ?? "Debug";
     bool selection = options.Has("--framework") || options.Has("--config") && cmd != "check";
     var appPath = cmd == "inspect" ? words.FirstOrDefault() : options["--app"];
+    bool inventory = appPath == null && words.Count == 0 &&
+        (cmd == "natives" || cmd == "check" && options.Has("--all"));
     var valid = cmd switch
     {
         "list" or "path" => words.Count == 0,
         "inspect" => words.Count == 1,
-        "natives" or "check" => appPath == null ? words.Count > 0 : words.Count == 0,
+        "natives" => appPath == null || words.Count == 0,
+        "check" => options.Has("--all") ? inventory : appPath == null ? words.Count > 0 : words.Count == 0,
         "show" => words.Count >= 1,
         "apply" => words.Count >= 2 && words[0].EndsWith(".csproj", StringComparison.OrdinalIgnoreCase),
         _ => false
@@ -75,9 +86,10 @@ try
     if (!valid && cmd == "apply")
         throw new ArgumentException("Expected newage_csproj apply App.csproj NAME [NAME ...]. Put the project first.");
     if (!valid
-        || source && (selection || dir != null || cmd == "path" || options.Has("--all"))
+        || source && (selection || dir != null || cmd == "path" || cmd == "list" && options.Has("--all"))
         || !source && repo != null || dir != null && selection
         || options.Has("--deps") && appPath == null
+        || options.Has("--bare") && (options.Has("--json") || options.Has("--all-platforms"))
         || options.Has("--platform") && options.Has("--all-platforms"))
         throw new ArgumentException("Invalid arguments or discovery combination. See newage_csproj --help.");
 
@@ -102,11 +114,27 @@ try
     }
 
     int exit = 0;
+    var inventoryRoots = new List<Offering>();
+    var inventoryProviders = new List<Offering>();
+    void Report(Offering[] roots, Composition composition)
+    {
+        var lane = cmd == "check" ? new NativeLane(Workspace(), config, options["--lane"]
+            ?? Environment.GetEnvironmentVariable("NewAge_Lane")
+            ?? throw new ArgumentException("Enter a NewAge context or specify --lane PLATFORM/ARCH/TOOLCHAIN.")) : null;
+        exit = NativeReport.Write(cmd, options, app, roots, composition, lane, inventory);
+    }
+
     void Run(ManifestCatalog catalog)
     {
-        if (cmd == "list")
+        if (inventory || cmd == "list")
         {
             var entries = catalog.Entries.Where(m => repo == null || string.Equals(repo,m.Repo,StringComparison.OrdinalIgnoreCase)).ToList();
+            if (inventory)
+            {
+                inventoryRoots.AddRange(entries);
+                inventoryProviders.AddRange(catalog.Providers(entries, options.Has("--direct")));
+                return;
+            }
             if (options.Has("--native"))
                 entries.RemoveAll(m => catalog.Resolve(m).NativeRequirements.Count == 0);
             if (entries.Count == 0) Console.WriteLine(repo == null ? "No offerings found." : $"No offerings found for {repo}.");
@@ -118,10 +146,7 @@ try
         {
             var composition = roots.Length == 0 ? new Composition([], []) :
                 catalog.Resolve(roots, options.Has("--direct") || cmd == "inspect" && !options.Has("--recursive"));
-            var lane = cmd == "check" ? new NativeLane(Workspace(), config, options["--lane"]
-                ?? Environment.GetEnvironmentVariable("NewAge_Lane")
-                ?? throw new ArgumentException("Enter a NewAge context or specify --lane PLATFORM/ARCH/TOOLCHAIN.")) : null;
-            exit = NativeReport.Write(cmd, options, app, roots, composition, lane);
+            Report(roots, composition);
             return;
         }
         if (cmd == "apply")
@@ -148,7 +173,7 @@ try
     else
     {
         var paths = Directories();
-        if (paths.Length > 1 && (report || cmd is "apply" or "show"))
+        if (paths.Length > 1 && !inventory && (report || cmd is "apply" or "show"))
         {
             if (app != null)
                 throw new InvalidDataException($"Cannot determine an application framework. Use --framework with one of {string.Join(", ", paths.Select(Path.GetFileName))}.");
@@ -165,12 +190,17 @@ try
         foreach (var path in paths)
         {
             if (!Directory.Exists(path)) throw new DirectoryNotFoundException($"Missing {path}. Build providers or use list --source.");
-            if (!options.Has("--json")) Console.WriteLine(path);
+            if (!inventory && !options.Has("--json") && !options.Has("--bare")) Console.WriteLine(path);
             if (cmd == "path") continue;
-            if (options.Has("--all"))
+            if (cmd == "list" && options.Has("--all"))
                 foreach (var dll in Directory.EnumerateFiles(path,"*.dll").Order()) Console.WriteLine($"  {Path.GetFileName(dll)}");
             Run(ManifestCatalog.DirectoryCatalog(path));
         }
+    }
+    if (inventory)
+    {
+        // Resolve names within each framework before combining native identities.
+        Report(inventoryRoots.ToArray(), new Composition(inventoryProviders, []));
     }
     return exit;
 }

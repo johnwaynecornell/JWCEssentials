@@ -152,6 +152,9 @@ file. See the [CSProj manifest guide](CSProj-Manifests.md) for switches,
 conflict handling and collection.
 
 Use `newage_csproj list --native` for direct or inherited native requirements.
+Run `newage_csproj natives` to list declared files across offerings.
+Use `newage_csproj check --all --bare` for workspace-relative paths of
+found files. Check the exit code for incomplete results.
 Try `newage_csproj natives NAME... --all-platforms`,
 `newage_csproj inspect DIR --recursive` or `newage_csproj check --app DIR`.
 These three read-only queries accept `--json`. See
