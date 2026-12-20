@@ -38,11 +38,10 @@ namespace JWCEssentials.net
 
         public static byte[] zero = new byte[] { 0 };
 
-        public static implicit operator utf8_string_struct(string str)
+        public static implicit operator utf8_string_struct(string? str)
         {
             if (str == null) return new utf8_string_struct();
 
-            int charsRead;
             int bytesWritten;
             
             if (str.IndexOf((char)0) != -1) throw new Exception("Null character not allowed in utf8_string_struct");

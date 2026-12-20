@@ -76,7 +76,7 @@ public class Essentials
         return Imports.feffect_name(ref p1);
     }
 
-    public static string feffect(string command, string escape = null)
+    public static string feffect(string command, string? escape = null)
     {
         utf8_string_struct p1 = command;
         utf8_string_struct p2 = escape;

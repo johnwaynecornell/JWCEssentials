@@ -75,10 +75,11 @@ public class HasherClass
     
     public static HasherClass FromFactory(string name)
     {
+        ArgumentNullException.ThrowIfNull(name);
         utf8_string_struct st = name;
         
         IntPtr This = Imports.HasherFactory_Get(ref st);
-        if (This == null) throw new AggregateException("HasherClass::HasherFactory unable to get \"" + name + "\"");
+        if (This == IntPtr.Zero) throw new AggregateException("HasherClass::HasherFactory unable to get \"" + name + "\"");
 
         int bits = (int)Imports.HasherClass_get_bits(This);
 
@@ -125,7 +126,7 @@ public class HasherClass
         Raw
     }
 
-    public void Compute(object o, mode mode = mode.Normal)
+    public void Compute(object? o, mode mode = mode.Normal)
     {
         Imports.ComputeDelegate del = mode == mode.Normal ? Imports.dels[0] :
             mode == mode.Raw ? Imports.dels[1] : Imports.dels[2];
@@ -137,7 +138,7 @@ public class HasherClass
         int count = 1;
         if (t.IsArray)
         {
-            t = t.GetElementType();
+            t = t.GetElementType() ?? throw new InvalidOperationException("Array element type was unavailable.");
             count = ((Array)o).Length;
         }
 
@@ -145,7 +146,7 @@ public class HasherClass
         {
             if (array)
             {
-                Array A = o as Array;
+                Array A = (Array)o;
                 int[] index = new int[A.Rank];
 
                 bool c;
@@ -205,7 +206,7 @@ public class HasherClass
 
 public class HasherClass32 : HasherClass
 {
-    protected class Imports
+    protected new class Imports
     {
         /*
            _EXPORT_ void HasherClass32_set_seed(P_INSTANCE(HasherClass32) ctx, uint32_t seed);
@@ -242,7 +243,7 @@ public class HasherClass32 : HasherClass
 
 public class HasherClass64 : HasherClass
 {
-    protected class Imports
+    protected new class Imports
     {
         /*
            _EXPORT_ uint64_t HasherClass64_get_seed(P_INSTANCE(HasherClass64) ctx);
