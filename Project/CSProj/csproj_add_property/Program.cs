@@ -49,14 +49,16 @@ public class Program
         if (args.Length != 2)
         {
             Console.WriteLine("usage: csproj_add_property File.csproj xml_property_as_string");
+            return 1;
         }
 
-        CSProj proj = CSProj.Open(args[0]);
+        CSProj? proj = CSProj.Open(args[0]);
         if (proj == null) return 1;
 
         XElement toAdd = XElement.Parse(args[1]);
 
-        toAdd.Name = proj.Doc.Root.Name.Namespace + toAdd.Name.LocalName;
+        var root = proj.Doc.Root ?? throw new InvalidOperationException("The project document has no root element.");
+        toAdd.Name = root.Name.Namespace + toAdd.Name.LocalName;
 
         bool update = switches.ContainsKey("-u");
         Mod = proj.EnsureProperty(toAdd.Name.LocalName, toAdd.Value, update);

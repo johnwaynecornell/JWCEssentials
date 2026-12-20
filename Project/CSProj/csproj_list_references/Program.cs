@@ -46,9 +46,10 @@ public class Program
         if (args.Length != 1)
         {
             Console.WriteLine("usage: csproj_list_references File.csproj");
+            return 1;
         }
 
-        CSProj proj = CSProj.Open(args[0]);
+        CSProj? proj = CSProj.Open(args[0]);
         if (proj == null) return 1;
 
         foreach (string Ref in proj.ListReferences())
