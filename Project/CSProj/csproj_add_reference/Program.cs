@@ -49,37 +49,42 @@ public class Program
         if (args.Length != 2)
         {
             Console.WriteLine("usage: csproj_add_reference File.csproj xml_reference_as_string");
+            return 1;
         }
 
-        CSProj proj = CSProj.Open(args[0]);
+        CSProj? proj = CSProj.Open(args[0]);
         if (proj == null) return 1;
 
         XElement toAdd = XElement.Parse(args[1]);
 
-        toAdd.Name = proj.Doc.Root.Name.Namespace + toAdd.Name.LocalName;
+        var root = proj.Doc.Root ?? throw new InvalidOperationException("The project document has no root element.");
+        toAdd.Name = root.Name.Namespace + toAdd.Name.LocalName;
 
-        XElement cur;
-        XElement References = proj.GetReferences();
+        XElement? cur;
+        XElement? References = proj.GetReferences();
         if (References == null)
         {
-            References = new XElement(proj.Doc.Root.Name.Namespace + "ItemGroup");
+            References = new XElement(root.Name.Namespace + "ItemGroup");
 
             cur = null;
-            foreach (XElement x in proj.Doc.Root.Elements())
+            foreach (XElement x in root.Elements())
             {
                 if (!(x.Name.LocalName == "PropertyGroup" || x.Name.LocalName == "ItemGroup")) break;
                 cur = x;
             }
 
             Mod = true;
-            cur.AddAfterSelf(References);
+            if (cur == null) root.AddFirst(References);
+            else cur.AddAfterSelf(References);
         }
 
+        var include = toAdd.Attribute("Include")?.Value
+            ?? throw new InvalidDataException("Reference is missing its Include attribute.");
         cur = null;
         foreach (XElement x in References.Elements())
         {
             if (x.Name.LocalName == "Reference" &&
-                x.Attribute("Include").Value == toAdd.Attribute("Include").Value)
+                x.Attribute("Include")?.Value == include)
             {
                 cur = x;
                 break;

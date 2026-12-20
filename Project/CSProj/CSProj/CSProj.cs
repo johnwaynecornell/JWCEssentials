@@ -13,9 +13,14 @@ public class CSProj
 
     protected CSProj()
     {
+        filename = string.Empty;
+        Doc = new XDocument(new XElement("Project"));
     }
 
-    public static CSProj Open(string fileName)
+    private XElement Root => Doc.Root
+        ?? throw new InvalidOperationException("The project document has no root element.");
+
+    public static CSProj? Open(string fileName)
     {
         if (!File.Exists(fileName))
         {
@@ -25,9 +30,9 @@ public class CSProj
 
         XDocument Doc = XDocument.Load(fileName);
 
-        if (Doc.Root.Name.LocalName != "Project")
+        if (Doc.Root is not { } root || root.Name.LocalName != "Project")
         {
-            Console.WriteLine("file \"{0}\" is not a CSharp project \"{1}\"", fileName, Doc.Root.Name.LocalName);
+            Console.WriteLine("file \"{0}\" is not a CSharp project \"{1}\"", fileName, Doc.Root?.Name.LocalName ?? "(missing root)");
             return null;
         }
 
@@ -60,7 +65,7 @@ public class CSProj
 
     public IEnumerable<string> ListReferences()
     {
-        foreach (XElement group in Doc.Root.Elements())
+        foreach (XElement group in Root.Elements())
         {
             if (group.Name.LocalName != "ItemGroup")
             {
@@ -71,11 +76,11 @@ public class CSProj
             {
                 if (reference.Name.LocalName == "Reference")
                 {
-                    yield return GetSimpleName(reference.Attribute("Include").Value).Split("\\").Last();
+                    yield return GetSimpleName((reference.Attribute("Include") ?? throw new InvalidDataException("Reference is missing its Include attribute.")).Value).Split("\\").Last();
                 }
                 else if (reference.Name.LocalName == "ProjectReference")
                 {
-                    string assemblyPath = GetStagedProjectReferenceAssemblyPath(reference);
+                    string? assemblyPath = GetStagedProjectReferenceAssemblyPath(reference);
                     if (assemblyPath != null)
                     {
                         yield return assemblyPath;
@@ -99,15 +104,16 @@ public class CSProj
         return s;
     }
 
-    private string GetStagedProjectReferenceAssemblyPath(XElement reference)
+    private string? GetStagedProjectReferenceAssemblyPath(XElement reference)
     {
-        XAttribute include = reference.Attribute("Include");
+        XAttribute? include = reference.Attribute("Include");
         if (include == null)
         {
             return null;
         }
 
-        string projectDirectory = Path.GetDirectoryName(Path.GetFullPath(filename));
+        string projectDirectory = Path.GetDirectoryName(Path.GetFullPath(filename))
+            ?? throw new InvalidOperationException("The project file has no containing directory.");
         string referencedProjectFile = Path.GetFullPath(Path.Combine(projectDirectory, include.Value)).Replace("\\", "/");
 
         if (!File.Exists(referencedProjectFile))
@@ -115,7 +121,7 @@ public class CSProj
             return null;
         }
 
-        CSProj referencedProject = Open(referencedProjectFile);
+        CSProj? referencedProject = Open(referencedProjectFile);
         if (referencedProject == null)
         {
             return null;
@@ -126,13 +132,13 @@ public class CSProj
             return null;
         }
 
-        string myReferencePath = referencedProject.GetPropertyValue("MyReferencePath");
+        string? myReferencePath = referencedProject.GetPropertyValue("MyReferencePath");
         if (string.IsNullOrEmpty(myReferencePath))
         {
             return null;
         }
 
-        string assemblyName = referencedProject.GetPropertyValue("AssemblyName");
+        string? assemblyName = referencedProject.GetPropertyValue("AssemblyName");
         if (string.IsNullOrEmpty(assemblyName))
         {
             assemblyName = GetSimpleName(referencedProjectFile);
@@ -143,14 +149,14 @@ public class CSProj
 
     private bool HasPostBuildCommand(string text)
     {
-        foreach (XElement target in Doc.Root.Elements())
+        foreach (XElement target in Root.Elements())
         {
             if (target.Name.LocalName != "Target")
             {
                 continue;
             }
 
-            XAttribute name = target.Attribute("Name");
+            XAttribute? name = target.Attribute("Name");
             if (name == null || name.Value != "PostBuild")
             {
                 continue;
@@ -158,7 +164,7 @@ public class CSProj
 
             foreach (XElement child in target.Descendants())
             {
-                XAttribute command = child.Attribute("Command");
+                XAttribute? command = child.Attribute("Command");
                 if (command != null && command.Value.Contains(text))
                 {
                     return true;
@@ -174,9 +180,9 @@ public class CSProj
         return false;
     }
 
-    public string GetPropertyValue(string propertyName)
+    public string? GetPropertyValue(string propertyName)
     {
-        foreach (XElement group in Doc.Root.Elements())
+        foreach (XElement group in Root.Elements())
         {
             if (group.Name.LocalName != "PropertyGroup")
             {
@@ -200,10 +206,10 @@ public class CSProj
     // Returns true if the document was modified.
     public bool EnsureProperty(string propertyName, string value, bool update = false)
     {
-        XElement firstGroup = null;
-        XElement secondGroup = null;
+        XElement? firstGroup = null;
+        XElement? secondGroup = null;
 
-        foreach (XElement x in Doc.Root.Elements())
+        foreach (XElement x in Root.Elements())
         {
             if (x.Name.LocalName == "PropertyGroup" && x.Attribute("Condition") == null)
             {
@@ -225,11 +231,11 @@ public class CSProj
 
         if (secondGroup == null)
         {
-            secondGroup = new XElement(Doc.Root.Name.Namespace + "PropertyGroup");
+            secondGroup = new XElement(Root.Name.Namespace + "PropertyGroup");
             firstGroup.AddAfterSelf(secondGroup);
         }
 
-        XElement existing = null;
+        XElement? existing = null;
         foreach (XElement x in secondGroup.Elements())
         {
             if (x.Name.LocalName == propertyName)
@@ -241,7 +247,7 @@ public class CSProj
 
         if (existing == null)
         {
-            var elem = new XElement(Doc.Root.Name.Namespace + propertyName) { Value = value };
+            var elem = new XElement(Root.Name.Namespace + propertyName) { Value = value };
             secondGroup.Add(elem);
             return true;
         }
@@ -261,25 +267,26 @@ public class CSProj
     {
         string includePath = @"$(MyReferencePath)\" + assemblyName + ".dll";
 
-        XElement toAdd = new XElement(Doc.Root.Name.Namespace + "Reference");
+        XElement toAdd = new XElement(Root.Name.Namespace + "Reference");
         toAdd.SetAttributeValue("Include", includePath);
 
-        XElement References = GetReferences();
+        XElement? References = GetReferences();
         if (References == null)
         {
-            References = new XElement(Doc.Root.Name.Namespace + "ItemGroup");
+            References = new XElement(Root.Name.Namespace + "ItemGroup");
 
-            XElement cur = null;
-            foreach (XElement x in Doc.Root.Elements())
+            XElement? cur = null;
+            foreach (XElement x in Root.Elements())
             {
                 if (!(x.Name.LocalName == "PropertyGroup" || x.Name.LocalName == "ItemGroup")) break;
                 cur = x;
             }
 
-            cur.AddAfterSelf(References);
+            if (cur == null) Root.AddFirst(References);
+            else cur.AddAfterSelf(References);
         }
 
-        XElement existing = null;
+        XElement? existing = null;
         foreach (XElement x in References.Elements())
         {
             if (x.Name.LocalName == "Reference" &&
@@ -317,9 +324,9 @@ public class CSProj
         return false;
     }
 
-    public XElement GetItemGroupFor(string ElementType)
+    public XElement? GetItemGroupFor(string ElementType)
     {
-        foreach (XElement group in Doc.Root.Elements())
+        foreach (XElement group in Root.Elements())
         {
             if (group.Name.LocalName == "ItemGroup")
             {
@@ -330,7 +337,7 @@ public class CSProj
         return null;
     }
 
-    public XElement GetReferences()
+    public XElement? GetReferences()
     {
         return GetItemGroupFor("Reference");
     }

@@ -37,7 +37,7 @@ public class Program
         string csprojFile = positional[0];
         List<string> assemblies = positional.GetRange(1, positional.Count - 1);
 
-        CSProj proj = CSProj.Open(csprojFile);
+        CSProj? proj = CSProj.Open(csprojFile);
         if (proj == null) return 1;
 
         proj.BackupWithTimestamp();
