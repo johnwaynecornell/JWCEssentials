@@ -1,6 +1,10 @@
 JWCEssentials
 =============
 
+[Upgrade notice · Infrastructure promotion](NOTICE.20261221.InfrastructurePromotion.md) — coordinated managed rebuild.
+
+[Described parameters](docs/DescribedParameters.md) — typed metadata and binding examples.
+
 [Upgrade notice · Native requirements](NOTICE.20261215.NativeRequirements.md) — Rebuild the managed tools before querying updated manifests.
 
 JWCEssentials is a foundational utility library intended to support platform-agnostic modular software design.
