@@ -7,6 +7,9 @@ JWCEssentials
 
 [Upgrade notice · Native requirements](NOTICE.20261215.NativeRequirements.md) — Rebuild the managed tools before querying updated manifests.
 
+[Maitenence notice · The inevitable](NOTICE.20261224.MS_BuildClog.md) — NewAge multi-workspace updates and MS_BuildClogs.
+
+
 JWCEssentials is a foundational utility library intended to support platform-agnostic modular software design.
 
 The repository contains both native C/C++ components and .NET bindings/utilities. It is designed to be usable as a public dependency while also serving as part of a larger private(for now!) architecture.
