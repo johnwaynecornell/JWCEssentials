@@ -1,19 +1,23 @@
 # Clearing an MSBuild Clog (`MS_BuildClog.md`)
 
-When building .NET / C# projects across a multi-repository workspace—especially when switching between operating systems (Linux/Ubuntu and Windows) or updating shared package configurations (`Directory.Packages.props`)—MSBuild can get stuck on stale evaluation states, orphaned build artifacts, or locked background worker nodes.
+When building .NET / C# projects across the multi-repository NewAge workspace—especially when switching between operating systems (Linux/Ubuntu and Windows) or updating shared package configurations (`Directory.Packages.props`)—MSBuild can get stuck on stale evaluation states, orphaned build artifacts, or locked background worker nodes.
 
-Follow these steps from your **workspace root** (or an individual repository root) to completely clear the build cache and force a clean rebuild.
+Follow these steps to completely clear the build cache and force a clean rebuild across all workspace repositories.
+
+> **IMPORTANT SAFETY WARNING:**
+> **NEVER delete `$NewAge/bin` (Linux/macOS) or `$env:NewAge\bin` (Windows).**
+> Always scope cleanup commands strictly to the repositories listed in `NewAgeRepo.lst` rather than running recursive deletions from the workspace root.
 
 ---
 
 ## Quick Reset (All-in-One)
 
-If you want to wipe everything across all repositories in your workspace at once, run these commands in order from your workspace root directory:
+Ensure your `NewAge` environment variable is set, then run these commands in order:
 
 ### Linux / macOS (Bash)
 ```bash
 dotnet build-server shutdown
-find . -type d \( -name "bin" -o -name "obj" -o -name ".vs" \) -exec rm -rf {} +
+grep -v '^[[:space:]]*$' "$NewAge/NewAgeRepo.lst" | xargs -I{} find "$NewAge/{}" -type d \( -name "bin" -o -name "obj" -o -name ".vs" \) -exec rm -rf {} +
 dotnet nuget locals all --clear
 dotnet restore --no-cache
 dotnet build --no-incremental
@@ -22,7 +26,9 @@ dotnet build --no-incremental
 ### Windows (PowerShell)
 ```powershell
 dotnet build-server shutdown
-Get-ChildItem -Include bin,obj,.vs -Recurse -Directory -Force | Remove-Item -Recurse -Force
+Get-Content "$env:NewAge\NewAgeRepo.lst" | Where-Object { $_ -match '\S' } | ForEach-Object {
+    Get-ChildItem -Path (Join-Path $env:NewAge $_.Trim()) -Include bin,obj,.vs -Recurse -Directory -Force | Remove-Item -Recurse -Force
+}
 dotnet nuget locals all --clear
 dotnet restore --no-cache
 dotnet build --no-incremental
@@ -42,15 +48,19 @@ dotnet build-server shutdown
 ```
 
 ### 2. Delete Local Build Artifacts (`bin`, `obj`, and `.vs`)
-Standard `dotnet clean` commands often leave behind orphaned `.props`/`.targets` cache files or cross-platform path artifacts. Deleting the directories directly guarantees a clean slate across every repo in the workspace.
+**NEVER delete `$NewAge/bin` (`$env:NewAge\bin`).**
 
-* **Linux / macOS:**
+Standard `dotnet clean` commands often leave behind orphaned `.props`/`.targets` cache files or cross-platform path artifacts. Scoping the search strictly to the repositories listed in `NewAgeRepo.lst` (and skipping blank lines) guarantees a clean slate across every repo without touching the root `$NewAge/bin` directory.
+
+* **Linux / macOS (Bash):**
   ```bash
-  find . -type d \( -name "bin" -o -name "obj" -o -name ".vs" \) -exec rm -rf {} +
+  grep -v '^[[:space:]]*$' "$NewAge/NewAgeRepo.lst" | xargs -I{} find "$NewAge/{}" -type d \( -name "bin" -o -name "obj" -o -name ".vs" \) -exec rm -rf {} +
   ```
 * **Windows (PowerShell):**
   ```powershell
-  Get-ChildItem -Include bin,obj,.vs -Recurse -Directory -Force | Remove-Item -Recurse -Force
+  Get-Content "$env:NewAge\NewAgeRepo.lst" | Where-Object { $_ -match '\S' } | ForEach-Object {
+      Get-ChildItem -Path (Join-Path $env:NewAge $_.Trim()) -Include bin,obj,.vs -Recurse -Directory -Force | Remove-Item -Recurse -Force
+  }
   ```
 
 ### 3. Clear Local NuGet Caches
@@ -67,4 +77,4 @@ Bypass incremental build checks and cached package graphs to rebuild all project
 dotnet restore --no-cache
 dotnet build --no-incremental
 ```
-*(Note: If you are building a specific `.sln` file at the workspace root, pass it directly—e.g., `dotnet build YourWorkspace.sln --no-incremental`.)*
+*(Note: If you are building a specific `.sln` file, pass it directly—e.g., `dotnet build YourWorkspace.sln --no-incremental`.)*
