@@ -68,3 +68,39 @@ No presentation metadata, delegates, subscriptions, or caches are serialized.
 For custom composite values, choose explicit codecs that preserve authoring
 intent and reject invalid representations. Do not enable untrusted polymorphic
 type activation in caller options. Partial overlays are not supported.
+
+## Compact, human-readable presentation
+
+Formatting is independent of parameter serialization. For any valid JSON
+document, the reusable `JWCEssentials.net.JsonFormatting.Compact` offering
+keeps larger structural objects and collections indented, while putting short
+scalar arrays and objects containing only scalars or scalar arrays on one line.
+
+```csharp
+using JWCEssentials.net;
+
+string readable = JsonFormatting.Compact(json);
+string narrower = JsonFormatting.Compact(json, maxLineLength: 80);
+```
+
+For example:
+
+```json
+{
+  "domain": { "minimum": -12, "maximum": 12 },
+  "stops": [
+    { "position": -12, "color": [0.1, 0.02, 0.2, 0.0] },
+    { "position": null, "color": [0.6, 0.1, 0.9, 0.8] }
+  ]
+}
+```
+
+The default soft line width is 120 characters, with two-space indentation.
+A long individual string, number or property name may exceed the preference;
+values are never split, rounded or truncated. Formatting copies original JSON
+tokens, including escaped names/strings, number spellings, property order and
+duplicates, and changes only insignificant whitespace. It validates JSON syntax
+but does not validate semantic values or reject duplicate keys; those remain the
+codec/restoration's responsibility. Conventional JSON and compact presentation
+can be parsed by the same receiving codec. The formatter has no IO, binding or
+application dependencies and works with both existing target frameworks.
