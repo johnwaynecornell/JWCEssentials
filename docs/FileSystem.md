@@ -1,0 +1,48 @@
+# Filesystem discovery and navigation
+
+`JWCEssentials.net.FileSystems` is independent of Crystal and does not change the
+process working directory. `FileSystem` is a managed implementation of the small
+`IFileSystem` discovery contract. A path is lexical identity, not physical identity:
+Windows uses ordinal-ignore-case comparison, Unix ordinal comparison. The host OS
+interprets separators, drive roots and UNC paths; Unix backslashes remain filenames.
+`GetRoots` returns actual roots; HomeDirectory is an independent shortcut.
+`GetEntry` returns null for missing entries; other IO failures propagate.
+`ReadDirectory` returns an immutable list of immediate entries (including hidden and
+link metadata); an empty list is a successful empty directory, not an error.
+A link is not recursively followed during discovery.
+
+## Headless example
+
+```csharp
+using JWCEssentials.net.FileSystems;
+
+var fs = new FileSystem();
+using var navigation = new FileSystemNavigation(fs, fs.HomeDirectory);
+var result = await navigation.NavigateAsync(fs.HomeDirectory);
+if (result.Status == NavigationStatus.Accepted)
+{
+    foreach (var entry in result.Snapshot!.Entries)
+        Console.WriteLine($"{entry.Name} ({(entry.IsDirectory ? "directory" : "file")})");
+}
+else Console.WriteLine(result.Error);
+```
+
+Navigation commits a new read-only snapshot and history cursor only after successful
+discovery. Back/Forward discover again; failure keeps the accepted location and
+history. Refresh does not append; a new accepted destination after Back clears
+forward history. Each request supersedes the previous request (including on disposal).
+Cancellation is cooperative between entries; a blocked OS call may finish later,
+but cannot publish an obsolete snapshot. No GUI callbacks run on a worker. A consumer
+can await the result or poll the latest task on its own presentation thread.
+Custom filesystem implementations must support concurrent discovery and return coherent
+snapshots. No symlink resolution, access-control policy, or transactional filesystem is
+implied.
+
+`FileSelection.Validate` returns Accepted, Directory (navigate), or Rejected.
+Open requires an existing eligible file; Save may add an optional extension and
+defaults to rejecting an existing destination. The filter is case-insensitive by
+explicit policy, independently of path identity. Save validates the existing parent
+and filename but does not test writability by opening a file. A caller choosing
+AllowExisting is responsible for its own overwrite policy. An accepted path is only a
+proposal: recheck existence, access and overwrite policy at actual execution.
+No file is created, truncated or changed by selection.
