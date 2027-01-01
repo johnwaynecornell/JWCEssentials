@@ -28,9 +28,12 @@ public sealed class JsonFormattingTests
               }
             }
             """;
-        Assert.Equal(expected, JsonFormatting.Compact(json));
-        Assert.Equal(expected, JsonFormatting.Compact(expected));
-        Assert.Equal(Tokens(json), Tokens(expected));
+        // Compact deliberately emits LF regardless of the source file's line endings.
+        string expectedLf = expected.ReplaceLineEndings("\n");
+        Assert.Equal(expectedLf, JsonFormatting.Compact(json));
+        Assert.Equal(expectedLf, JsonFormatting.Compact(expectedLf));
+        Assert.Equal(expectedLf, JsonFormatting.Compact(expectedLf.ReplaceLineEndings("\r\n")));
+        Assert.Equal(Tokens(json), Tokens(expectedLf));
     }
 
     [Fact]
