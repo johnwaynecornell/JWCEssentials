@@ -76,31 +76,51 @@ public sealed class FileSystemTests
     public async Task ObsoleteAndDisposedDiscoveryCannotCommit()
     {
         string root = Directory.CreateTempSubdirectory("newage-nav-").FullName;
+        var timeout = TimeSpan.FromSeconds(30);
+        var fs = new DelayedFileSystem();
         try
         {
-            var fs = new DelayedFileSystem();
             using var nav = new FileSystemNavigation(fs,root);
             var old = nav.NavigateAsync("slow");
-            Assert.True(fs.Started.Wait(TimeSpan.FromSeconds(5)));
-            Assert.Equal(NavigationStatus.Accepted,(await nav.NavigateAsync(root)).Status);
-            fs.Release.Set();
-            Assert.Equal(NavigationStatus.Obsolete,(await old).Status);
+            // Yield the test runner's worker while waiting for the discovery worker to start.
+            await fs.Slow.Started.Task.WaitAsync(timeout);
+            Assert.Equal(NavigationStatus.Accepted,(await nav.NavigateAsync(root).WaitAsync(timeout)).Status);
+            Assert.False(old.IsCompleted);
+            fs.Slow.Release.TrySetResult();
+            Assert.Equal(NavigationStatus.Obsolete,(await old.WaitAsync(timeout)).Status);
             Assert.Equal(root,nav.Current!.Path);
-            fs.Started.Reset(); fs.Release.Reset();
-            var closing = nav.NavigateAsync("slow");
-            Assert.True(fs.Started.Wait(TimeSpan.FromSeconds(5)));
+            Assert.False(nav.CanBack);
+            Assert.False(nav.CanForward);
+
+            var closing = nav.NavigateAsync("closing");
+            await fs.Closing.Started.Task.WaitAsync(timeout);
             nav.Dispose();
-            fs.Release.Set();
-            Assert.Equal(NavigationStatus.Obsolete,(await closing).Status);
+            Assert.False(closing.IsCompleted);
+            fs.Closing.Release.TrySetResult();
+            Assert.Equal(NavigationStatus.Obsolete,(await closing.WaitAsync(timeout)).Status);
+            Assert.Equal(root,nav.Current!.Path);
+            Assert.False(nav.IsBusy);
         }
-        finally { Directory.Delete(root,true); }
+        finally
+        {
+            // Always unblock both simulated OS reads, even if an assertion or timeout fails.
+            fs.Slow.Release.TrySetResult();
+            fs.Closing.Release.TrySetResult();
+            Directory.Delete(root,true);
+        }
+    }
+
+    private sealed class ReadGate
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private sealed class DelayedFileSystem : IFileSystem
     {
         private readonly FileSystem inner = new();
-        public ManualResetEventSlim Started { get; } = new();
-        public ManualResetEventSlim Release { get; } = new();
+        public ReadGate Slow { get; } = new();
+        public ReadGate Closing { get; } = new();
         public StringComparer PathComparer => inner.PathComparer;
         public string HomeDirectory => inner.HomeDirectory;
         public string ResolvePath(string path,string basis) => inner.ResolvePath(path,basis);
@@ -109,8 +129,13 @@ public sealed class FileSystemTests
         public FileSystemEntry? GetEntry(string path) => inner.GetEntry(path);
         public IReadOnlyList<FileSystemEntry> ReadDirectory(string path,CancellationToken cancellation = default)
         {
-            if (Path.GetFileName(path) == "slow") { Started.Set(); Release.Wait(TimeSpan.FromSeconds(10)); return []; }
-            return inner.ReadDirectory(path,cancellation);
+            var gate = Path.GetFileName(path) switch { "slow" => Slow, "closing" => Closing, _ => null };
+            if (gate is null) return inner.ReadDirectory(path,cancellation);
+            gate.Started.TrySetResult();
+            // Simulate a synchronous OS read that cannot be interrupted by cancellation.
+            // Only the test releases it; no timer can accidentally complete the read early.
+            gate.Release.Task.GetAwaiter().GetResult();
+            return [];
         }
     }
 }
