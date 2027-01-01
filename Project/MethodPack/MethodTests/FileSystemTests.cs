@@ -6,6 +6,49 @@ namespace MethodTests;
 public sealed class FileSystemTests
 {
     [Fact]
+    public void CollectionSelectionIsAtomicOrderedAndPolicyDriven()
+    {
+        var fs = new FileSystem();
+        string root = Directory.CreateTempSubdirectory("selection-policies-").FullName;
+        try
+        {
+            string a = Path.Combine(root, "a.png"), b = Path.Combine(root, "b.txt");
+            File.WriteAllText(a, ""); File.WriteAllText(b, "");
+            string child = Directory.CreateDirectory(Path.Combine(root, "child")).FullName;
+            var single = new FileSelectionOptions(FilePickerMode.Open, [".png"]);
+            var directories = single with { EligibleEntries = FileEntryKind.Directory };
+            var mixed = single with { EligibleEntries = FileEntryKind.Directory | FileEntryKind.File, AllowMultiple = true };
+            Assert.Equal(FileSelectionStatus.Directory, FileSelection.Validate(fs, root, ".", single).Status);
+            Assert.Equal(root, FileSelection.Validate(fs, root, ".", directories).Path);
+            Assert.Equal(FileSelectionStatus.Accepted, FileSelection.Validate(fs, root, ".", directories).Status);
+            Assert.Equal(FileSelectionStatus.Rejected, FileSelection.Validate(fs, root, a, directories).Status);
+            var result = FileSelection.ValidateMany(fs, root, ["child", "a.png", ".", a], mixed);
+            Assert.Equal(FileSelectionStatus.Accepted, result.Status);
+            Assert.Equal(new[] { child, a, root }, result.Paths);
+            Assert.Equal(new[] { a }, FileSelection.ValidateMany(fs, root, ["a.png", a], single).Paths);
+            foreach (var (paths, policy) in new (string[], FileSelectionOptions)[]
+            {
+                ([], mixed), (["a.png", "missing"], mixed), (["a.png", "b.txt"], mixed),
+                ([".", "child"], directories), (["."], single),
+                (["a.png"], single with { Mode = FilePickerMode.Save, AllowMultiple = true }),
+                (["a.png"], single with { Mode = FilePickerMode.Save, EligibleEntries = FileEntryKind.Directory }),
+                (["a.png"], single with { EligibleEntries = (FileEntryKind)8 })
+            })
+            {
+                var rejected = FileSelection.ValidateMany(fs, root, paths, policy);
+                Assert.Equal(FileSelectionStatus.Rejected, rejected.Status);
+                Assert.Empty(rejected.Paths);
+                Assert.NotNull(rejected.Error);
+            }
+            Assert.Equal(new[] { root, child }, FileSelection.ValidateMany(fs, root, [".", "child"],
+                directories with { AllowMultiple = true }).Paths);
+            Assert.Equal(FileSelectionStatus.Rejected, FileSelection.Validate(fs, root, a, new(FilePickerMode.Save)).Status);
+            Assert.Equal(FileSelectionStatus.Accepted, FileSelection.Validate(fs, root, a, new(FilePickerMode.Save, AllowExisting: true)).Status);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public async Task HistoryAndSelectionPreserveAcceptedLocation()
     {
         var fs = new FileSystem();

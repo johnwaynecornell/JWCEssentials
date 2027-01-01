@@ -47,3 +47,37 @@ and filename but does not test writability by opening a file. A caller choosing
 AllowExisting is responsible for its own overwrite policy. An accepted path is only a
 proposal: recheck existence, access and overwrite policy at actual execution.
 No file is created, truncated or changed by selection.
+
+### Selection policy and collection validation
+
+The existing `FileSelectionOptions(FilePickerMode.Open)` still identifies a
+single file. Set `EligibleEntries` to `FileEntryKind.Directory` (or combine
+`File | Directory`) and independently set `AllowMultiple`. Save remains a
+single file destination; `PolicyError` reports unsupported combinations.
+`IsEligible(entry)` applies extension filters only to files. Directories
+remain navigable regardless of selection eligibility.
+
+```csharp
+var policy = new FileSelectionOptions(FilePickerMode.Open, [".png"])
+{
+    EligibleEntries = FileEntryKind.File | FileEntryKind.Directory,
+    AllowMultiple = true
+};
+var result = FileSelection.ValidateMany(fs, currentDirectory,
+    ["study.png", ".", "ornaments"], policy);
+if (result.Status == FileSelectionStatus.Accepted)
+    foreach (string path in result.Paths) Console.WriteLine(path);
+```
+
+Collection validation resolves every proposed path, validates the entire
+collection, removes lexical duplicates using the filesystem's comparer and
+returns the first-occurrence ordering. An invalid member rejects the whole
+collection; no paths are returned. Cardinality is checked after duplicate
+removal. No file is opened or written. `Validate` remains the individual path
+offering: a noneligible existing directory returns the historical
+`Directory` navigation status, an eligible directory returns `Accepted`.
+`ValidateMany` treats navigation status as rejection, not partial success.
+Dot names are ordinary filesystem names except that the picker supplies
+synthetic navigation/choice rows; `"." ` resolves normally against the
+explicit directory. Selection does not establish physical identity through
+links or guarantee future availability.
