@@ -38,7 +38,7 @@ public sealed class FileSystem : IFileSystem
         var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
         return new(path, name.Length == 0 ? path : name,
             attributes.HasFlag(FileAttributes.Directory), attributes.HasFlag(FileAttributes.ReparsePoint),
-            attributes.HasFlag(FileAttributes.Hidden) || (!OperatingSystem.IsWindows() && name.StartsWith('.')));
+            attributes.HasFlag(FileAttributes.Hidden) || name.StartsWith('.'));
     }
     public IReadOnlyList<FileSystemEntry> ReadDirectory(string path, CancellationToken cancellation = default)
     {

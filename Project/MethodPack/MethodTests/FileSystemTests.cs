@@ -41,6 +41,38 @@ public sealed class FileSystemTests
     }
 
     [Fact]
+    public void HiddenMetadataIncludesDotNamesOnEveryPlatform()
+    {
+        var fs = new FileSystem();
+        string root = Directory.CreateTempSubdirectory("newage-hidden-").FullName;
+        try
+        {
+            string dotDirectory = Directory.CreateDirectory(Path.Combine(root, ".settings")).FullName;
+            string dotFile = Path.Combine(root, ".config");
+            File.WriteAllText(dotFile, "");
+            string normal = Directory.CreateDirectory(Path.Combine(root, "visible")).FullName;
+            if (OperatingSystem.IsWindows())
+            {
+                // Dot names alone, without the Windows Hidden attribute, must still be hidden.
+                foreach (var path in new[] { dotDirectory, dotFile })
+                    File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.Hidden);
+                string nativeHidden = Directory.CreateDirectory(Path.Combine(root, "native-hidden")).FullName;
+                File.SetAttributes(nativeHidden, File.GetAttributes(nativeHidden) | FileAttributes.Hidden);
+                Assert.True(fs.GetEntry(nativeHidden)!.IsHidden);
+                Assert.Contains(fs.ReadDirectory(root), e => e.Path == nativeHidden && e.IsHidden);
+            }
+            Assert.True(fs.GetEntry(dotDirectory)!.IsHidden);
+            Assert.True(fs.GetEntry(dotFile)!.IsHidden);
+            Assert.False(fs.GetEntry(normal)!.IsHidden);
+            var entries = fs.ReadDirectory(root);
+            Assert.Contains(entries, e => e.Path == dotDirectory && e.IsDirectory && e.IsHidden);
+            Assert.Contains(entries, e => e.Path == dotFile && !e.IsDirectory && e.IsHidden);
+            Assert.Contains(entries, e => e.Path == normal && !e.IsHidden);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public async Task ObsoleteAndDisposedDiscoveryCannotCommit()
     {
         string root = Directory.CreateTempSubdirectory("newage-nav-").FullName;

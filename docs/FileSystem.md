@@ -8,7 +8,8 @@ interprets separators, drive roots and UNC paths; Unix backslashes remain filena
 `GetRoots` returns actual roots; HomeDirectory is an independent shortcut.
 `GetEntry` returns null for missing entries; other IO failures propagate.
 `ReadDirectory` returns an immutable list of immediate entries (including hidden and
-link metadata); an empty list is a successful empty directory, not an error.
+link metadata). Hidden means a native Hidden attribute or a dot-prefixed name,
+including on Windows for portable workspace discovery. An empty list is a successful empty directory, not an error.
 A link is not recursively followed during discovery.
 
 ## Headless example
